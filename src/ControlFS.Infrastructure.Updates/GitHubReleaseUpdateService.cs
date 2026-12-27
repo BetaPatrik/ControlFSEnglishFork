@@ -84,12 +84,12 @@ public sealed class GitHubReleaseUpdateService : IUpdateService, IDisposable
                 var signatureBytes = await _http.GetBytesAsync(candidate.Signature, "application/octet-stream", ManifestVerifier.MaxSignatureBytes, cancellationToken).ConfigureAwait(false);
                 if (!ManifestVerifier.IsSignedByTrustedKey(manifestBytes, signatureBytes, _trust)) continue;
                 var verified = ManifestVerifier.Verify(manifestBytes, signatureBytes, _trust);
-                if (verified.Version != candidate.Version) throw new UpdateException("O manifesto assinado não corresponde à versão da release.");
-                if (verified.Version <= CurrentVersion) throw new UpdateException("Versão anterior ou igual recusada.");
+                if (verified.Version != candidate.Version) throw new UpdateException("The signed manifest does not match the release version.");
+                if (verified.Version <= CurrentVersion) throw new UpdateException("Older or equal version rejected.");
                 _installerUrls[verified.Version.ToString()] = candidate.Installer;
                 return new UpdateCheckResult(UpdateCheckOutcome.UpdateAvailable, verified);
             }
-            throw new UpdateException("Assinatura do manifesto inválida: a atualização foi recusada.");
+            throw new UpdateException("Invalid manifest signature: update rejected.");
         }
         catch (OperationCanceledException)
         {
@@ -97,14 +97,14 @@ public sealed class GitHubReleaseUpdateService : IUpdateService, IDisposable
         }
         catch (Exception ex) when (ex is UpdateException or HttpRequestException or JsonException or KeyNotFoundException or InvalidOperationException or IOException)
         {
-            return new UpdateCheckResult(UpdateCheckOutcome.Failed, Message: ex is UpdateException ? ex.Message : "Não foi possível verificar atualizações (rede indisponível?).");
+            return new UpdateCheckResult(UpdateCheckOutcome.Failed, Message: ex is UpdateException ? ex.Message : "Could not check for updates (network unavailable?).");
         }
     }
 
     public async Task<ReadyUpdate> DownloadAsync(UpdateManifest manifest, IProgress<long>? progress, CancellationToken cancellationToken)
     {
         if (!_installerUrls.TryGetValue(manifest.Version.ToString(), out var url))
-            throw new UpdateException("Verifique as atualizações antes de baixar.");
+            throw new UpdateException("Check for updates before downloading.");
         var folder = Path.Join(_downloadDirectory, manifest.Version.ToString());
         var final = Path.Join(folder, manifest.Installer.Name);
         CleanupOtherVersions(manifest.Version.ToString());
@@ -118,7 +118,7 @@ public sealed class GitHubReleaseUpdateService : IUpdateService, IDisposable
         {
             using var response = await _http.GetAsync(url, "application/octet-stream", cancellationToken).ConfigureAwait(false);
             if (response.Content.Headers.ContentLength is long length && length != manifest.Installer.Size)
-                throw new UpdateException("Tamanho do instalador difere do manifesto assinado.");
+                throw new UpdateException("Installer size differs from the signed manifest.");
             using var sha = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
             long total = 0;
             await using (var source = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false))
@@ -129,22 +129,22 @@ public sealed class GitHubReleaseUpdateService : IUpdateService, IDisposable
                 while ((read = await source.ReadAsync(buffer, cancellationToken).ConfigureAwait(false)) > 0)
                 {
                     total += read;
-                    if (total > manifest.Installer.Size) throw new UpdateException("O download excedeu o tamanho do manifesto assinado.");
+                    if (total > manifest.Installer.Size) throw new UpdateException("Download exceeded the size in the signed manifest.");
                     sha.AppendData(buffer, 0, read);
                     await target.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
                     progress?.Report(total);
                 }
                 await target.FlushAsync(cancellationToken).ConfigureAwait(false);
             }
-            if (total != manifest.Installer.Size) throw new UpdateException("Download incompleto.");
+            if (total != manifest.Installer.Size) throw new UpdateException("Incomplete download.");
             if (!string.Equals(Convert.ToHexStringLower(sha.GetHashAndReset()), manifest.Installer.Sha256, StringComparison.Ordinal))
-                throw new UpdateException("O SHA-256 do instalador não confere com o manifesto assinado.");
+                throw new UpdateException("The installer SHA-256 does not match the signed manifest.");
             File.Move(partial, final, overwrite: false);
             return new ReadyUpdate(manifest, final);
         }
         catch (HttpRequestException ex)
         {
-            throw new UpdateException("Falha de rede ao baixar a atualização.", ex);
+            throw new UpdateException("Network failure while downloading the update.", ex);
         }
         finally
         {
@@ -154,17 +154,17 @@ public sealed class GitHubReleaseUpdateService : IUpdateService, IDisposable
 
     public void LaunchInstaller(ReadyUpdate update, bool relaunchAfterInstall)
     {
-        if (!OperatingSystem.IsWindows()) throw new UpdateException("A instalação automática só existe no Windows.");
-        if (!IsInstalled) throw new UpdateException("No modo portátil a atualização é manual.");
+        if (!OperatingSystem.IsWindows()) throw new UpdateException("Automatic installation is only available on Windows.");
+        if (!IsInstalled) throw new UpdateException("In portable mode, updates must be installed manually.");
         // Mantém o arquivo aberto sem permitir escrita entre a conferência e o início do processo.
         using var hold = new FileStream(update.InstallerPath, FileMode.Open, FileAccess.Read, FileShare.Read);
         if (hold.Length != update.Manifest.Installer.Size ||
             !string.Equals(Convert.ToHexStringLower(SHA256.HashData(hold)), update.Manifest.Installer.Sha256, StringComparison.Ordinal))
-            throw new UpdateException("O instalador baixado foi alterado; a atualização foi cancelada.");
+            throw new UpdateException("The downloaded installer was modified; update canceled.");
         var start = new ProcessStartInfo(update.InstallerPath) { UseShellExecute = false };
         foreach (var arg in new[] { "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CLOSEAPPLICATIONS" }) start.ArgumentList.Add(arg);
         if (relaunchAfterInstall) start.ArgumentList.Add("/RELAUNCH=1");
-        using var process = Process.Start(start) ?? throw new UpdateException("Não foi possível iniciar o instalador.");
+        using var process = Process.Start(start) ?? throw new UpdateException("Could not start the installer.");
     }
 
     private static bool Matches(string path, ReleaseAsset asset)

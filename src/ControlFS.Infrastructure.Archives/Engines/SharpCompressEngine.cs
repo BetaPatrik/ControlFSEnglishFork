@@ -36,7 +36,7 @@ public sealed class SharpCompressEngine : IArchiveEngine
 
     public IArchiveReadSession Open(string archivePath, ArchiveFormat format, string? password, ExtractionLimits limits, CancellationToken cancellationToken)
     {
-        if (!Supports(format)) throw new ArchiveAccessException(OperationErrorKind.UnsupportedFormat, "Formato não suportado por este motor.");
+        if (!Supports(format)) throw new ArchiveAccessException(OperationErrorKind.UnsupportedFormat, "Format not supported by this engine.");
         var volumes = VolumeSet.Find(archivePath);
         if (volumes is { Missing.Count: > 0 }) throw MissingVolumes(volumes.Missing);
         try
@@ -48,11 +48,11 @@ public sealed class SharpCompressEngine : IArchiveEngine
             // Divisão simples de ZIP/RAR não diz quantos volumes são: sem o último, o motor só vê um arquivo truncado.
             if (volumes is { IsMultiPart: true } && Translate(ex, password).Kind is OperationErrorKind.Corrupt or OperationErrorKind.MissingVolume or OperationErrorKind.Unknown)
                 throw new ArchiveAccessException(OperationErrorKind.MissingVolume,
-                    $"Não foi possível ler o conjunto de {volumes.Parts.Count} volumes: pode faltar o volume seguinte a {Path.GetFileName(volumes.Parts[^1])}, ou algum está corrompido.", ex);
+                    $"Could not read the set of {volumes.Parts.Count} volumes: the volume following {Path.GetFileName(volumes.Parts[^1])} may be missing, or one is corrupt.", ex);
             // 7z com a lista criptografada não tem verificador de senha: a senha errada só aparece como uma lista ilegível
             // (CRC do cabeçalho, dados LZMA inválidos). Se sem senha o motor pede uma, o problema é a senha informada.
             if (password is not null && ex is not CryptographicException && HeadersNeedPassword(archivePath, volumes, format))
-                throw new ArchiveAccessException(OperationErrorKind.WrongPassword, "Senha incorreta (ou lista de arquivos corrompida).", ex);
+                throw new ArchiveAccessException(OperationErrorKind.WrongPassword, "Incorrect password (or corrupt file list).", ex);
             throw Translate(ex, password);
         }
     }
@@ -60,9 +60,9 @@ public sealed class SharpCompressEngine : IArchiveEngine
     internal static ArchiveAccessException MissingVolumes(IReadOnlyList<string> missing)
     {
         const int Shown = 10;
-        var names = string.Join(", ", missing.Take(Shown)) + (missing.Count > Shown ? $" e mais {missing.Count - Shown}" : string.Empty);
+        var names = string.Join(", ", missing.Take(Shown)) + (missing.Count > Shown ? $" and {missing.Count - Shown} more" : string.Empty);
         return new ArchiveAccessException(OperationErrorKind.MissingVolume,
-            missing.Count == 1 ? $"Falta um volume do compactado dividido: {names}." : $"Faltam {missing.Count} volumes do compactado dividido: {names}.");
+            missing.Count == 1 ? $"Missing a volume of the split archive: {names}." : $"Missing {missing.Count} volumes of the split archive: {names}.");
     }
 
     /// <summary>A lista de arquivos (cabeçalhos) só pode ser lida com senha?</summary>
@@ -88,8 +88,8 @@ public sealed class SharpCompressEngine : IArchiveEngine
     {
         if (ex is CryptographicException)
             return password is null
-                ? new ArchiveAccessException(OperationErrorKind.PasswordRequired, "O arquivo está protegido por senha.", ex)
-                : new ArchiveAccessException(OperationErrorKind.WrongPassword, "Senha incorreta.", ex);
+                ? new ArchiveAccessException(OperationErrorKind.PasswordRequired, "The archive is password-protected.", ex)
+                : new ArchiveAccessException(OperationErrorKind.WrongPassword, "Incorrect password.", ex);
         var (kind, message) = ErrorMapper.Map(ex);
         return new ArchiveAccessException(kind, message, ex);
     }
@@ -166,7 +166,7 @@ public sealed class SharpCompressEngine : IArchiveEngine
             ArchiveFormat.Zip => ZipArchive.Open(files, options),
             ArchiveFormat.SevenZip => SevenZipArchive.Open(files, options),
             ArchiveFormat.Rar => RarArchive.Open(files, options),
-            _ => throw new ArchiveAccessException(OperationErrorKind.UnsupportedFormat, $"{ArchiveFormats.DisplayName(format)} dividido em volumes não é suportado."),
+            _ => throw new ArchiveAccessException(OperationErrorKind.UnsupportedFormat, $"Split {ArchiveFormats.DisplayName(format)} volumes are not supported."),
         };
     }
 
@@ -174,8 +174,8 @@ public sealed class SharpCompressEngine : IArchiveEngine
     {
         var encrypted = entries.Any(e => e.IsEncrypted);
         var limitations = new List<string>();
-        if (solid) limitations.Add("Arquivo sólido: cada entrada depende das anteriores; extrair uma seleção pode ser lento.");
-        if (format == ArchiveFormat.GZip) limitations.Add("GZ não guarda CRC acessível por entrada; a integridade não é verificada.");
+        if (solid) limitations.Add("Solid archive: each entry depends on previous ones; extracting a selection may be slow.");
+        if (format == ArchiveFormat.GZip) limitations.Add("GZ does not store an accessible per-entry CRC; integrity is not verified.");
         var caps = new ArchiveCapabilities(
             CanList: true,
             CanExtractAll: true,
@@ -188,7 +188,7 @@ public sealed class SharpCompressEngine : IArchiveEngine
             CanPauseInSession: false,
             CanResumeAfterRestart: false,
             CanCreate: false);
-        if (volumeCount > 1) limitations.Add($"Compactado dividido em {volumeCount} volumes: todos são lidos juntos.");
+        if (volumeCount > 1) limitations.Add($"Split archive in {volumeCount} volumes: all are read together.");
         return new ArchiveInfo(path, format, entries, caps, encrypted, IsMultiVolume: volumeCount > 1, limitations);
     }
 
@@ -204,7 +204,7 @@ public sealed class SharpCompressEngine : IArchiveEngine
     internal static void CheckCount(int count, ExtractionLimits limits)
     {
         if (count >= limits.MaxEntries)
-            throw new ArchiveAccessException(OperationErrorKind.LimitExceeded, $"O arquivo tem mais de {limits.MaxEntries} entradas (limite configurado).");
+            throw new ArchiveAccessException(OperationErrorKind.LimitExceeded, $"The archive has more than {limits.MaxEntries} entries (configured limit).");
     }
 
     private sealed class RandomAccessSession(IArchive archive, List<IArchiveEntry> sources, ArchiveInfo info) : IArchiveReadSession
@@ -217,7 +217,7 @@ public sealed class SharpCompressEngine : IArchiveEngine
             try
             {
                 if (archive.Type != ExpectedType(format))
-                    throw new ArchiveAccessException(OperationErrorKind.UnsupportedFormat, $"O conteúdo não corresponde ao formato {ArchiveFormats.DisplayName(format)}.");
+                    throw new ArchiveAccessException(OperationErrorKind.UnsupportedFormat, $"The contents do not match the {ArchiveFormats.DisplayName(format)} format.");
                 var sources = new List<IArchiveEntry>();
                 var entries = new List<ArchiveEntry>();
                 foreach (var e in archive.Entries)
@@ -230,7 +230,7 @@ public sealed class SharpCompressEngine : IArchiveEngine
                 // RAR: uma entrada que continua num volume ausente (ou começa num anterior) nunca vira extração "completa".
                 if (volumes is { IsMultiPart: true } && sources.Any(s => !s.IsComplete))
                     throw new ArchiveAccessException(OperationErrorKind.MissingVolume,
-                        $"O conjunto de volumes está incompleto: falta o volume seguinte a {Path.GetFileName(volumes.Parts[^1])}.");
+                        $"The volume set is incomplete: the volume following {Path.GetFileName(volumes.Parts[^1])} is missing.");
                 return new RandomAccessSession(archive, sources, BuildInfo(path, format, entries, archive.IsSolid, volumes?.Parts.Count ?? 1));
             }
             catch

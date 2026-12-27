@@ -204,14 +204,14 @@ public sealed class MenuModal : Modal
     private string IconCaption(int index)
     {
         var item = Items[index];
-        var about = !item.IsEnabled ? "Indisponível: " + item.DisabledReason : item.Detail;
+        var about = !item.IsEnabled ? "Unavailable: " + item.DisabledReason : item.Detail;
         return about is { Length: > 0 } ? item.Label + "\n" + about : item.Label;
     }
 
     private string Caption(int index)
     {
         var item = Items[index];
-        var about = !item.IsEnabled ? "Indisponível: " + item.DisabledReason : item.Detail;
+        var about = !item.IsEnabled ? "Unavailable: " + item.DisabledReason : item.Detail;
         var name = item.Value is not null || item.Label.TrimEnd('…') == item.TileLabel ? null : item.Label;
         return string.Join(" · ", new[] { name, about }.Where(t => t is { Length: > 0 }));
     }
@@ -226,7 +226,7 @@ public sealed class MenuModal : Modal
         if (IconGrid) return IconCaption(index);
         if (IsQuick(index)) return Caption(index);
         var item = Items[index];
-        return !item.IsEnabled ? "Indisponível: " + item.DisabledReason : item.Detail ?? string.Empty;
+        return !item.IsEnabled ? "Unavailable: " + item.DisabledReason : item.Detail ?? string.Empty;
     }
 
     /// <summary>Descrição da opção em foco.</summary>
@@ -420,7 +420,7 @@ public sealed class DialogModal(string title, IReadOnlyList<(string Label, strin
 }
 
 /// <summary>Tela "Sobre": logo, versão, licença e origem do código. Fecha com Confirmar ou Voltar.</summary>
-public sealed class AboutModal(string version, IReadOnlyList<(string Label, string Value)> lines) : Modal("Sobre o ControlFS")
+public sealed class AboutModal(string version, IReadOnlyList<(string Label, string Value)> lines) : Modal("About ControlFS")
 {
     public override ActionIcon Icon { get; internal set; } = ActionIcon.About;
 
@@ -434,9 +434,9 @@ public sealed record Hint(InputAction Action, string Label);
 /// Assistente de mapeamento de um joystick sem perfil. Os eventos crus do próprio joystick conduzem os passos; o
 /// teclado (ou outro controle) pula, refaz e cancela. No teste, o rascunho já comanda as opções abaixo.
 /// </summary>
-public sealed class MappingWizardModal(Core.Contracts.InputDeviceInfo device, Core.Input.Mapping.ControllerMappingWizard wizard) : Modal("Configurar controle")
+public sealed class MappingWizardModal(Core.Contracts.InputDeviceInfo device, Core.Input.Mapping.ControllerMappingWizard wizard) : Modal("Set up controller")
 {
-    public static IReadOnlyList<string> ReviewOptions { get; } = ["Salvar perfil", "Refazer um passo…", "Cancelar sem salvar"];
+    public static IReadOnlyList<string> ReviewOptions { get; } = ["Save profile", "Redo a step…", "Cancel without saving"];
 
     public Core.Contracts.InputDeviceInfo Device { get; } = device;
     public override ActionIcon Icon { get; internal set; } = ActionIcon.ControllerSetup;
@@ -462,7 +462,7 @@ public sealed record ControllerTestLine(int Device, PhysicalControl? Control, Co
 /// Tela "Teste de controles" (#78): lista os controles conectados e mostra, ao vivo, cada botão/eixo e a ação que ele
 /// produziu. Não executa nada: no controle, segurar Confirmar copia o relatório e segurar Voltar sai; no teclado, Enter e Esc.
 /// </summary>
-public sealed class ControllerTestModal() : Modal("Teste de controles")
+public sealed class ControllerTestModal() : Modal("Controller test")
 {
     public const int MaxLines = 300;
 
@@ -545,7 +545,7 @@ public abstract class ZoomablePreviewModal(string title) : Modal(title)
 /// </summary>
 public sealed class ImagePreviewModal : ZoomablePreviewModal
 {
-    internal ImagePreviewModal(PaneState pane, IReadOnlyList<Core.Models.FileEntry> images, int index) : base("Visualizar imagem")
+    internal ImagePreviewModal(PaneState pane, IReadOnlyList<Core.Models.FileEntry> images, int index) : base("Image viewer")
     {
         Icon = ActionIcon.Image;
         Pane = pane;
@@ -572,7 +572,7 @@ public sealed class ImagePreviewModal : ZoomablePreviewModal
 /// </summary>
 public sealed class PdfPreviewModal : ZoomablePreviewModal
 {
-    internal PdfPreviewModal(PaneState pane, Core.Models.FileEntry entry) : base("Visualizar PDF")
+    internal PdfPreviewModal(PaneState pane, Core.Models.FileEntry entry) : base("PDF viewer")
     {
         Icon = ActionIcon.Pdf;
         Pane = pane;
@@ -624,7 +624,7 @@ public abstract class MediaPreviewModal : Modal
     /// <summary>Recusa antes do reprodutor (executável disfarçado, arquivo ilegível).</summary>
     public string? Error { get; internal set; }
 
-    public string? DisplayError => Error ?? (Status.State == Core.Contracts.MediaPlaybackState.Failed ? Status.Error ?? "Não foi possível reproduzir este arquivo." : null);
+    public string? DisplayError => Error ?? (Status.State == Core.Contracts.MediaPlaybackState.Failed ? Status.Error ?? "Could not play this file." : null);
 
     internal bool IsClosed { get; set; }
 }
@@ -632,7 +632,7 @@ public abstract class MediaPreviewModal : Modal
 /// <summary>Música ou som (#60): tocar/pausar, avançar/voltar, volume e sem som, sem sair do ControlFS.</summary>
 public sealed class AudioPreviewModal : MediaPreviewModal
 {
-    internal AudioPreviewModal(PaneState pane, Core.Models.FileEntry entry) : base("Ouvir áudio", pane, entry) => Icon = ActionIcon.Audio;
+    internal AudioPreviewModal(PaneState pane, Core.Models.FileEntry entry) : base("Audio player", pane, entry) => Icon = ActionIcon.Audio;
 
     public override ModalSize Size => ModalSize.Standard;
 }
@@ -647,7 +647,7 @@ public sealed class VideoPlayerModal : MediaPreviewModal
     public override ModalSize Size => ModalSize.Fill;
 
     internal VideoPlayerModal(PaneState pane, Core.Models.FileEntry entry, string resumeKey, TimeSpan? resumeAt, string? subtitlePath)
-        : base("Vídeo", pane, entry)
+        : base("Video", pane, entry)
     {
         Icon = ActionIcon.Video;
         ResumeKey = resumeKey;
@@ -690,7 +690,7 @@ public sealed class TextPreviewModal : Modal
     /// <summary>Colunas por passo do analógico direito (rolagem horizontal contínua).</summary>
     public const int ScrollColumns = 4;
 
-    internal TextPreviewModal(PaneState pane, Core.Models.FileEntry entry) : base("Visualizar texto")
+    internal TextPreviewModal(PaneState pane, Core.Models.FileEntry entry) : base("Text viewer")
     {
         Icon = ActionIcon.Text;
         Pane = pane;
@@ -756,7 +756,7 @@ public sealed record PromoCard(string Name, string Tagline, string Description, 
 /// "Mais da equipe": dois aplicativos, cada um com logo, o que faz e um botão que abre o site no navegador. Esquerda/direita
 /// escolhem, Confirmar abre, Voltar (ou Menu) fecha; abaixo dos cartões há "Fechar". Nada é buscado na internet.
 /// </summary>
-public sealed class PromoModal(IReadOnlyList<PromoCard> cards) : Modal("Mais da equipe")
+public sealed class PromoModal(IReadOnlyList<PromoCard> cards) : Modal("More from the team")
 {
     public override ActionIcon Icon { get; internal set; } = ActionIcon.Game;
     public override ModalSize Size => ModalSize.Wide;

@@ -12,7 +12,7 @@ internal static class RarLocator
 {
     public const string ExecutableName = "Rar.exe";
     public const string ExpectedSigner = "win.rar GmbH";
-    public const string MissingReason = "Instale o WinRAR para criar RAR.";
+    public const string MissingReason = "Install WinRAR to create RAR archives.";
     private static readonly object Gate = new();
     private static RarTool? _found;
 

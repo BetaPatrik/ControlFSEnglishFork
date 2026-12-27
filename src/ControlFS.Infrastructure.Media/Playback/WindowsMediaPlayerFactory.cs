@@ -117,7 +117,7 @@ public sealed class WindowsMediaPlayerFactory : IMediaPlayerFactory
         {
             var tracks = new List<MediaTrack>();
             for (var i = 0; i < _item.AudioTracks.Count; i++)
-                tracks.Add(new MediaTrack(i, Label(_item.AudioTracks[i].Label, _item.AudioTracks[i].Language, "Faixa", i)));
+                tracks.Add(new MediaTrack(i, Label(_item.AudioTracks[i].Label, _item.AudioTracks[i].Language, "Track", i)));
             return tracks;
         }
 
@@ -129,7 +129,7 @@ public sealed class WindowsMediaPlayerFactory : IMediaPlayerFactory
             {
                 var track = _item.TimedMetadataTracks[i];
                 if (track.TimedMetadataKind is TimedMetadataKind.Subtitle or TimedMetadataKind.Caption)
-                    tracks.Add(new MediaTrack(i, Label(track.Label, track.Language, "Legenda", tracks.Count)));
+                    tracks.Add(new MediaTrack(i, Label(track.Label, track.Language, "Subtitle", tracks.Count)));
             }
             return tracks;
         }
@@ -200,10 +200,10 @@ public sealed class WindowsMediaPlayerFactory : IMediaPlayerFactory
         private static string Describe(MediaPlayerError error, Exception? extended) => error switch
         {
             _ when extended?.HResult == NoAudioDevice =>
-                "Nenhuma saída de áudio foi encontrada neste PC. Conecte fones ou alto-falantes (ou ative um dispositivo de som) e tente de novo.",
+                "No audio output device was found on this PC. Connect headphones or speakers (or enable an audio device) and try again.",
             MediaPlayerError.SourceNotSupported or MediaPlayerError.DecodingError =>
-                "Este formato ou codec não é suportado neste Windows (pode faltar uma extensão de mídia da Microsoft Store). Abra no aplicativo padrão, se tiver um.",
-            _ => "Não foi possível reproduzir este arquivo" + (extended is null ? "." : $" ({extended.Message.Trim()})."),
+                "This format or codec is not supported on this Windows installation (a media extension from the Microsoft Store may be missing). Open it in the default app if available.",
+            _ => "Could not play this file" + (extended is null ? "." : $" ({extended.Message.Trim()})."),
         };
 
         public void Dispose()

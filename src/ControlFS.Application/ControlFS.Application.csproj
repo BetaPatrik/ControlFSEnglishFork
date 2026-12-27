@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- Casos de uso e estado de apresentação (testável sem WinUI). -->
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net10.0-windows</TargetFramework>
     <RootNamespace>ControlFS.Application</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
@@ -11,3 +11,5 @@
     <InternalsVisibleTo Include="ControlFS.UnitTests" />
   </ItemGroup>
 </Project>
+
+

@@ -49,7 +49,7 @@ public sealed partial class AppController
         var on = !Settings.KeyboardSuggestions;
         // Desligar também apaga os textos guardados: nada fica registrado.
         UpdateSettings(s => on ? s with { KeyboardSuggestions = true } : s with { KeyboardSuggestions = false, TypedTexts = [] });
-        StatusMessage = on ? "Sugestões do teclado ligadas." : "Sugestões do teclado desligadas e apagadas.";
+        StatusMessage = on ? "Keyboard suggestions turned on." : "Keyboard suggestions turned off and cleared.";
     }
 
     /// <summary>Minúsculas sem acentos, para "relat" achar "Relatório".</summary>

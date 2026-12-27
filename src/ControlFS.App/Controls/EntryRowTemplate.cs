@@ -231,9 +231,9 @@ public static class EntryRowTemplate
         var muted = entry.IsBlocked ? Theme.Danger : Theme.TextMuted;
         var glyphs = new List<string>();
         var states = new List<string>();
-        if (selected) { glyphs.Add(Glyphs.Checked); states.Add("Marcado"); }
-        if (cut) { glyphs.Add(Glyphs.Cut); states.Add("Recortado"); }
-        if (entry.IsEncrypted) { glyphs.Add(Glyphs.Lock); states.Add("Com senha"); }
+        if (selected) { glyphs.Add(Glyphs.Checked); states.Add("Selected"); }
+        if (cut) { glyphs.Add(Glyphs.Cut); states.Add("Cut"); }
+        if (entry.IsEncrypted) { glyphs.Add(Glyphs.Lock); states.Add("Password-protected"); }
         if (row?.Git?.Invoke(entry) is { } git) states.Add(git);
         var stateGlyph = (TextBlock)root.FindName("StateGlyph");
         var stateText = (TextBlock)root.FindName("StateText");
@@ -243,7 +243,7 @@ public static class EntryRowTemplate
         {
             var tileType = row?.TypeName(entry) ?? TypeName(entry);
             var place = entry.Kind is EntryKind.Drive or EntryKind.KnownFolder;
-            tileDetail.Text = entry.IsBlocked ? "Bloqueado: " + entry.BlockedReason
+            tileDetail.Text = entry.IsBlocked ? "Blocked: " + entry.BlockedReason
                 : place ? entry.Detail ?? tileType
                 : entry.Size is long bytes && !entry.IsContainer ? $"{tileType} · {Format(bytes)}" : tileType;
             tileDetail.Foreground = muted;
@@ -253,7 +253,7 @@ public static class EntryRowTemplate
         stateGlyph.Text = string.Join(" ", glyphs);
         var stateParts = new List<string>(states);
         // Sem estado, a linha extra diz onde o resultado da busca está (ou onde estava, na Lixeira); na lista, também os atributos.
-        if (entry.FoundIn is { } foundIn && (states.Count == 0 || root.FindName("SizeColumn") is not null)) stateParts.Add("em " + foundIn);
+        if (entry.FoundIn is { } foundIn && (states.Count == 0 || root.FindName("SizeColumn") is not null)) stateParts.Add("in " + foundIn);
         if (root.FindName("SizeColumn") is not null)
         {
             if (entry is { Kind: EntryKind.ArchiveFile, Detail.Length: > 0 }) stateParts.Add(entry.Detail); // compressão
@@ -271,7 +271,7 @@ public static class EntryRowTemplate
         SetFocused(container, focused);
         var state = string.Concat(states.Select(s => ", " + s.ToLowerInvariant()));
         var kind = entry.Kind == EntryKind.Drive || entry.IsSteamGame ? ", " + TypeName(entry).ToLowerInvariant() : string.Empty;
-        AutomationProperties.SetName(container, entry.IsBlocked ? $"{entry.Name}, bloqueado: {entry.BlockedReason}" : $"{EntryText.DisplayName(entry)}{kind}{state}");
+        AutomationProperties.SetName(container, entry.IsBlocked ? $"{entry.Name}, blocked: {entry.BlockedReason}" : $"{EntryText.DisplayName(entry)}{kind}{state}");
     }
 
     /// <summary>
@@ -286,7 +286,7 @@ public static class EntryRowTemplate
         var typeName = row?.TypeName(entry) ?? TypeName(entry);
         var folderSize = row?.FolderSize(entry);
         var spanned = entry.IsBlocked || entry.Kind == EntryKind.Drive || (entry.Kind == EntryKind.KnownFolder && folderSize is null);
-        var spanText = entry.IsBlocked ? "Bloqueado: " + entry.BlockedReason
+        var spanText = entry.IsBlocked ? "Blocked: " + entry.BlockedReason
             : entry.Kind == EntryKind.Drive ? EntryText.DriveUsage(entry)
             : entry.Detail ?? typeName;
         if (type is not null)
@@ -373,8 +373,8 @@ public static class EntryRowTemplate
 
     private static IEnumerable<string> Flags(FileEntry entry)
     {
-        if (entry.IsSystem) yield return "sistema";
-        if (entry.IsHidden) yield return "oculto";
+        if (entry.IsSystem) yield return "system";
+        if (entry.IsHidden) yield return "hidden";
         if (entry.IsReparsePoint) yield return "link";
     }
 

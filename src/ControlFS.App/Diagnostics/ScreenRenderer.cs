@@ -120,7 +120,7 @@ internal static class ScreenRenderer
             window.SimulateSolidSurfaces(false); // painel fosco; a reserva sólida tem a própria captura
             SetTheme(app, ThemeMode.Dark, AccentColor.Cyan); // as referências são do tema escuro; o claro tem capturas próprias (7*)
             var targets = Targets.Where(t => _sizes is null || _sizes.Contains(t.Name, StringComparer.OrdinalIgnoreCase)).ToArray();
-            if (targets.Length == 0 && _sizes is not null) throw new ArgumentException("--sizes: nenhum alvo conhecido (" + string.Join(", ", Targets.Select(t => t.Name)) + ")");
+            if (targets.Length == 0 && _sizes is not null) throw new ArgumentException("--sizes: unknown target (" + string.Join(", ", Targets.Select(t => t.Name)) + ")");
             foreach (var target in targets)
             {
                 window.AppWindow.Resize(new SizeInt32(target.Width, target.Height)); // o Windows limita à tela; ajuda a virtualização
@@ -133,7 +133,7 @@ internal static class ScreenRenderer
                 layout.RenderTransform = new ScaleTransform { ScaleX = target.Scale, ScaleY = target.Scale };
                 var dir = Path.Join(outputDirectory, "screens", target.Name);
                 Directory.CreateDirectory(dir);
-                Report.AppendLine($"{target.Name}: {target.Width}x{target.Height} @ {target.Scale:0.##}x, texto {target.TextScale:0.##}x → {Theme.Layout.Tier} (fonte {Theme.Layout.FontScale:0.##}x)");
+                Report.AppendLine($"{target.Name}: {target.Width}x{target.Height} @ {target.Scale:0.##}x, text {target.TextScale:0.##}x → {Theme.Layout.Tier} (font {Theme.Layout.FontScale:0.##}x)");
 
                 app.GoHome();
                 // Barra de título no tema (#230): a faixa do topo (logo, tela cheia e os botões do Windows imitados) no escuro
@@ -160,7 +160,7 @@ internal static class ScreenRenderer
                 await CaptureAsync(stage, target, dir, "1c-home-grid", window);
                 app.Handle(InputAction.PageDown); // primeira unidade
                 await CaptureAsync(stage, target, dir, "1d-home-grid-drives", window);
-                ChooseQuickAccess(app, "Meu computador");
+                ChooseQuickAccess(app, "This PC");
                 await app.WhenIdleAsync();
                 await CaptureAsync(stage, target, dir, "1e-this-pc-grid", window);
                 app.Handle(InputAction.ChangeView);
@@ -176,13 +176,13 @@ internal static class ScreenRenderer
                 app.Handle(InputAction.NavigateDown); // foco no nome longo (mostra a quebra em até três linhas)
                 await CaptureAsync(stage, target, dir, "2-folder", window);
                 // Lista (fase C): ordenada por tamanho, do maior para o menor (seta no título "Tamanho").
-                PickAppSetting(app, "Ordenar por", "tipo");
-                PickAppSetting(app, "Ordenar por", "tamanho");
-                ChooseAppMenu(app, "Ordem");
+                PickAppSetting(app, "Sort by", "type");
+                PickAppSetting(app, "Sort by", "size");
+                ChooseAppMenu(app, "Order");
                 await CaptureAsync(stage, target, dir, "2c-folder-sorted-size", window);
-                PickAppSetting(app, "Ordenar por", "data");
-                PickAppSetting(app, "Ordenar por", "nome");
-                ChooseAppMenu(app, "Ordem");
+                PickAppSetting(app, "Sort by", "date");
+                PickAppSetting(app, "Sort by", "name");
+                ChooseAppMenu(app, "Order");
 
                 // Painel de detalhes (fase C): pasta, imagem (miniatura real) e compactado (formato e arquivos contados).
                 await FocusAsync(app, stage, "Fotos da viagem");
@@ -197,19 +197,19 @@ internal static class ScreenRenderer
                 app.Handle(InputAction.Back);
 
                 // Abas (#176): com 2+ a faixa aparece no cabeçalho, sem legenda própria; Cima na barra superior leva a ela.
-                ChooseAppMenu(app, "Abas");
-                ChooseOpenMenu(app, "Nova aba");
+                ChooseAppMenu(app, "Tabs");
+                ChooseOpenMenu(app, "New tab");
                 await app.WhenIdleAsync();
                 app.Handle(InputAction.PreviousRegion);
                 app.Handle(InputAction.NavigateUp);
                 await CaptureAsync(stage, target, dir, "2g-folder-tabs", window);
                 app.Handle(InputAction.Back);
-                ChooseAppMenu(app, "Abas");
-                ChooseOpenMenu(app, "Fechar aba");
+                ChooseAppMenu(app, "Tabs");
+                ChooseOpenMenu(app, "Close tab");
                 await app.WhenIdleAsync();
 
                 // Dois painéis (#56): o direito abre na mesma pasta; L3 ativa o direito, que entra numa subpasta.
-                ChooseAppMenu(app, "Dois painéis");
+                ChooseAppMenu(app, "Dual pane");
                 await app.WhenIdleAsync();
                 await CaptureAsync(stage, target, dir, "2h-dual-pane", window);
                 app.Handle(InputAction.SwitchPane);
@@ -218,10 +218,10 @@ internal static class ScreenRenderer
                 await app.WhenIdleAsync();
                 await CaptureAsync(stage, target, dir, "2i-dual-pane-right", window);
                 app.Handle(InputAction.SwitchPane);
-                ChooseAppMenu(app, "Dois painéis");
+                ChooseAppMenu(app, "Dual pane");
                 await app.WhenIdleAsync();
 
-                PickAppSetting(app, "Densidade", "compacta");
+                PickAppSetting(app, "Density", "compact");
                 await CaptureAsync(stage, target, dir, "3-folder-compact", window);
 
                 // Grade (#29): compacta e confortável, com o foco uma linha abaixo (navegação 2D).
@@ -230,43 +230,43 @@ internal static class ScreenRenderer
                 await CaptureAsync(stage, target, dir, "3a-status-toast", window);
                 app.Handle(InputAction.NavigateDown);
                 await CaptureAsync(stage, target, dir, "3b-folder-grid-compact", window);
-                PickAppSetting(app, "Densidade", "confortável");
+                PickAppSetting(app, "Density", "comfortable");
                 await CaptureAsync(stage, target, dir, "3c-folder-grid", window);
                 // Painel de detalhes na grade (#177): 3c mostra o automático (ao lado onde cabe, fora nos portáteis); 3d,
                 // o contrário pelo menu (portátil: a grade perde colunas). Depois volta ao automático.
-                ChooseAppMenu(app, "Painel de detalhes");
+                ChooseAppMenu(app, "Details panel");
                 await SettleAsync(stage);
                 await app.WhenIdleAsync();
                 await CaptureAsync(stage, target, dir, "3d-folder-grid-details-toggled", window);
-                ChooseAppMenu(app, "Painel de detalhes");
+                ChooseAppMenu(app, "Details panel");
                 app.Handle(InputAction.NavigateUp);
                 app.Handle(InputAction.ChangeView);
 
                 app.Handle(InputAction.OpenAppMenu);
                 await CaptureAsync(stage, target, dir, "4-menu", window, "menu-app");
                 // #227: a mesma largura com o foco numa linha de descrição longa (4a) e num bloco (4).
-                FocusMenuItem(app, "Dois painéis");
+                FocusMenuItem(app, "Dual pane");
                 await CaptureAsync(stage, target, dir, "4a-menu-long-row", window, "menu-app");
-                FocusMenuItem(app, "Configurações");
+                FocusMenuItem(app, "Settings");
                 app.Handle(InputAction.Confirm);
-                FocusMenuItem(app, "Ordem");
+                FocusMenuItem(app, "Order");
                 await CaptureAsync(stage, target, dir, "4b-settings", window, "settings");
-                FocusMenuItem(app, "Mira por giroscópio");
+                FocusMenuItem(app, "Gyroscope aim");
                 await CaptureAsync(stage, target, dir, "4c-settings-long-row", window, "settings");
-                FocusMenuItem(app, "Tema");
+                FocusMenuItem(app, "Theme");
                 await CaptureAsync(stage, target, dir, "4d-settings-tile-long-text", window, "settings");
-                FocusMenuItem(app, "Restaurar abas");
+                FocusMenuItem(app, "Restore tabs");
                 await CaptureAsync(stage, target, dir, "4e-settings-tile-wrapped-label", window, "settings");
                 // Seletor de opções (#261): abre sobre Configurações com a alternativa atual em foco; mover o foco não o redimensiona;
                 // Voltar devolve Configurações como estava (mesmo tamanho, foco no mesmo bloco).
-                FocusMenuItem(app, "Tema");
+                FocusMenuItem(app, "Theme");
                 app.Handle(InputAction.Confirm);
                 await CaptureAsync(stage, target, dir, "p1-picker-theme", window, "picker-theme", sameWidthAs: "picker-width");
                 app.Handle(InputAction.NavigateDown);
                 await CaptureAsync(stage, target, dir, "p1b-picker-theme-next", window, "picker-theme");
                 app.Handle(InputAction.Back);
                 await CaptureAsync(stage, target, dir, "p1c-settings-after-picker", window, "settings");
-                FocusMenuItem(app, "Legendas");
+                FocusMenuItem(app, "Button prompts");
                 app.Handle(InputAction.Confirm);
                 await CaptureAsync(stage, target, dir, "p2-picker-labels", window, sameWidthAs: "picker-width");
                 CloseModals(app);
@@ -316,7 +316,7 @@ internal static class ScreenRenderer
                     CloseModals(app);
                     // Numa pasta, L1 vai ao caminho: R1 leva ao primeiro atalho e a direita até a Lixeira.
                     app.Handle(InputAction.NextRegion);
-                    var bin = app.QuickAccess.ToList().FindIndex(q => q.Label == "Lixeira");
+                    var bin = app.QuickAccess.ToList().FindIndex(q => q.Label == "Recycle Bin");
                     for (var i = 0; i < 20 && app.QuickAccessFocus < bin; i++) app.Handle(InputAction.NavigateRight);
                     app.Handle(InputAction.Confirm);
                     await WaitForAsync(() => app.Browser.Location is Core.Models.RecycleBinLocation);
@@ -355,14 +355,14 @@ internal static class ScreenRenderer
 
             if (Wanted("glyphs")) await RenderGlyphGalleryAsync(stage, layout, window, Path.Join(outputDirectory, "glyphs"));
             if (Wanted("icons")) await RenderIconGalleryAsync(stage, layout, window, Path.Join(outputDirectory, "icons"));
-            foreach (var failure in SizeFailures) Report.AppendLine("FALHA: " + failure);
+            foreach (var failure in SizeFailures) Report.AppendLine("FAILURE: " + failure);
             await File.WriteAllTextAsync(Path.Join(outputDirectory, "report.txt"), Report.ToString());
             Environment.ExitCode = SizeFailures.Count > 0 ? 1 : 0;
         }
         catch (Exception ex)
         {
             AppLog.Crash(ex, "ScreenRenderer");
-            Report.AppendLine("FALHA: " + ex);
+            Report.AppendLine("FAILURE: " + ex);
             try { await File.WriteAllTextAsync(Path.Join(outputDirectory, "report.txt"), Report.ToString()); } catch (IOException) { }
             Environment.ExitCode = 1;
         }
@@ -392,7 +392,7 @@ internal static class ScreenRenderer
         app.Handle(InputAction.OpenContextMenu);
         await app.WhenIdleAsync(); // o menu de arquivo detecta o formato antes de abrir
         await CaptureAsync(stage, target, dir, "m1-menu-actions", window, "menu-actions");
-        FocusMenuItem(app, "Excluir");
+        FocusMenuItem(app, "Delete");
         await CaptureAsync(stage, target, dir, "m1b-menu-destructive-focus", window, "menu-actions");
         app.Handle(InputAction.Confirm);
         await CaptureAsync(stage, target, dir, "m2-confirm-delete", window, "confirm-delete");
@@ -407,11 +407,11 @@ internal static class ScreenRenderer
             await FocusAsync(app, stage, "relatório.txt");
             app.Handle(InputAction.OpenContextMenu);
             await app.WhenIdleAsync();
-            FocusMenuItem(app, "Compactar");
+            FocusMenuItem(app, "Compress");
             app.Handle(InputAction.Confirm);
             await CaptureAsync(stage, target, dir, "q1-compress-zip", window, "compress");
             // Seletor de opções (#261): todos os formatos com a descrição, a atual marcada; Voltar volta ao diálogo sem mudar.
-            FocusDialogOption(app, "Formato");
+            FocusDialogOption(app, "Format");
             app.Handle(InputAction.Confirm);
             await CaptureAsync(stage, target, dir, "p3-picker-compress-format", window, "picker-format", sameWidthAs: "picker-width");
             app.Handle(InputAction.NavigateDown);
@@ -427,7 +427,7 @@ internal static class ScreenRenderer
             await FocusAsync(app, stage, LongFileName);
             app.Handle(InputAction.OpenContextMenu);
             await app.WhenIdleAsync();
-            FocusMenuItem(app, "Excluir");
+            FocusMenuItem(app, "Delete");
             app.Handle(InputAction.Confirm);
             await CaptureAsync(stage, target, dir, "q2-confirm-delete-long-name", window, "confirm-delete", sameHeight: false);
             CloseModals(app);
@@ -473,11 +473,11 @@ internal static class ScreenRenderer
         CloseModals(app);
         Directory.CreateDirectory(gone);
         app.Handle(InputAction.OpenAppMenu);
-        FocusMenuItem(app, "Atualizar");
+        FocusMenuItem(app, "Refresh");
         app.Handle(InputAction.Confirm);
         await app.WhenIdleAsync();
 
-        ChooseAppMenu(app, "Operações");
+        ChooseAppMenu(app, "Operations");
         await CaptureAsync(stage, target, dir, "m6-operations", window);
         app.Handle(InputAction.Confirm);
         await CaptureAsync(stage, target, dir, "m7-operation-details", window);
@@ -487,16 +487,16 @@ internal static class ScreenRenderer
         await FocusAsync(app, stage, "protegido.zip");
         app.Handle(InputAction.OpenContextMenu);
         await app.WhenIdleAsync();
-        FocusMenuItem(app, "Extrair para…");
+        FocusMenuItem(app, "Extract to…");
         app.Handle(InputAction.Confirm);
         await app.WhenIdleAsync();
         app.Handle(InputAction.OpenAppMenu);
         await CaptureAsync(stage, target, dir, "m8-picker-menu", window);
-        FocusMenuItem(app, "Cancelar escolha");
+        FocusMenuItem(app, "Cancel selection");
         app.Handle(InputAction.Confirm);
         CloseModals(app);
 
-        ChooseAppMenu(app, "Sobre");
+        ChooseAppMenu(app, "About");
         await CaptureAsync(stage, target, dir, "m9-about", window);
         CloseModals(app);
 
@@ -781,7 +781,7 @@ internal static class ScreenRenderer
     {
         static string Page(string title, string body, string color) =>
             $"BT /F1 36 Tf 72 740 Td ({title}) Tj ET BT /F1 16 Tf 72 700 Td ({body}) Tj ET {color} rg 72 360 451 300 re f";
-        string[] contents = [Page("ControlFS", "Pagina 1 de 2", "0 0.6 0.8"), Page("Manual", "Pagina 2 de 2: desenhada pelo Windows.Data.Pdf", "0.9 0.4 0.1")];
+        string[] contents = [Page("ControlFS", "Page 1 of 2", "0 0.6 0.8"), Page("Manual", "Page 2 of 2: rendered by Windows.Data.Pdf", "0.9 0.4 0.1")];
         var objects = new List<string>
         {
             "<< /Type /Catalog /Pages 2 0 R >>",
@@ -836,7 +836,7 @@ internal static class ScreenRenderer
         stage.Height = height;
         await SettleAsync(stage);
         await SaveAsync(stage, width, height, Path.Join(directory, "action-icons.png"));
-        Report.AppendLine($"action-icons: {icons.Length} ícones");
+        Report.AppendLine($"action-icons: {icons.Length} icons");
         stage.Children.Clear();
         stage.Children.Add(layout);
     }
@@ -845,9 +845,9 @@ internal static class ScreenRenderer
     /// <summary>Tema e destaque pelos seletores de Configurações (#261), só com ações semânticas.</summary>
     private static void SetTheme(AppController app, ThemeMode theme, AccentColor accent)
     {
-        if (app.Settings.Theme != theme) PickAppSetting(app, "Tema", theme switch { ThemeMode.Dark => "escuro", ThemeMode.Light => "claro", _ => "automático" });
+        if (app.Settings.Theme != theme) PickAppSetting(app, "Theme", theme switch { ThemeMode.Dark => "dark", ThemeMode.Light => "light", _ => "auto" });
         if (app.Settings.Accent != accent)
-            PickAppSetting(app, "Cor de destaque", accent switch { AccentColor.Blue => "azul", AccentColor.Green => "verde", AccentColor.Amber => "âmbar", AccentColor.Magenta => "magenta", AccentColor.Orange => "laranja", _ => "ciano" });
+            PickAppSetting(app, "Accent color", accent switch { AccentColor.Blue => "blue", AccentColor.Green => "green", AccentColor.Amber => "amber", AccentColor.Magenta => "magenta", AccentColor.Orange => "orange", _ => "cyan" });
     }
 
     /// <summary>
@@ -882,13 +882,13 @@ internal static class ScreenRenderer
     {
         if (app.TopModal is not Application.State.MenuModal menu) return;
         var index = menu.Items.ToList().FindIndex(i => i.Label.StartsWith(prefix, StringComparison.Ordinal));
-        if (index < 0 && menu.Title == "Menu" && menu.Items.ToList().FindIndex(i => i.Label.StartsWith("Configurações", StringComparison.Ordinal)) is var settings and >= 0)
+        if (index < 0 && menu.Title == "Menu" && menu.Items.ToList().FindIndex(i => i.Label.StartsWith("Settings", StringComparison.Ordinal)) is var settings and >= 0)
         {
             // Ajustes moram em Menu → Configurações (#193); alternar um ajuste mantém o menu aberto, então ele é fechado.
             StepTo(app, menu, settings);
             app.Handle(InputAction.Confirm);
             ChooseOpenMenu(app, prefix);
-            if (app.TopModal is Application.State.MenuModal { Title: "Configurações" }) app.Handle(InputAction.Back);
+            if (app.TopModal is Application.State.MenuModal { Title: "Settings" }) app.Handle(InputAction.Back);
             return;
         }
         if (index < 0)
@@ -993,7 +993,7 @@ internal static class ScreenRenderer
         }
         catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or System.Reflection.TargetInvocationException)
         {
-            Report.AppendLine("  (sem WScript.Shell: .lnk de exemplo não criado)");
+            Report.AppendLine("  (no WScript.Shell: sample .lnk not created)");
         }
         return folder;
     }
@@ -1022,14 +1022,14 @@ internal static class ScreenRenderer
         if (!SizeGroups.TryGetValue(key, out var first))
         {
             SizeGroups[key] = (name, size.Width, size.Height);
-            Report.AppendLine($"    tamanho do grupo {group}: {size.Width:0}x{size.Height:0}{(sameHeight ? string.Empty : " (só a largura é comparada)")}");
+            Report.AppendLine($"    group size {group}: {size.Width:0}x{size.Height:0}{(sameHeight ? string.Empty : " (width only)")}");
             return;
         }
         var widthOk = Math.Abs(size.Width - first.Width) <= 1;
         var heightOk = !sameHeight || Math.Abs(size.Height - first.Height) <= 1;
-        Report.AppendLine($"    tamanho do grupo {group}: {size.Width:0}x{size.Height:0} {(widthOk && heightOk ? "= igual a " : "TAMANHO DIFERENTE de ")}{first.First} ({first.Width:0}x{first.Height:0})");
+        Report.AppendLine($"    group size {group}: {size.Width:0}x{size.Height:0} {(widthOk && heightOk ? "= matches " : "DIFFERENT SIZE from ")}{first.First} ({first.Width:0}x{first.Height:0})");
         if (!widthOk || !heightOk)
-            SizeFailures.Add($"{target.Name}: o modal do grupo {group} mudou de tamanho ({first.First} {first.Width:0}x{first.Height:0} → {name} {size.Width:0}x{size.Height:0})");
+            SizeFailures.Add($"{target.Name}: modal in group {group} changed size ({first.First} {first.Width:0}x{first.Height:0} → {name} {size.Width:0}x{size.Height:0})");
     }
 
     /// <summary>
@@ -1128,7 +1128,7 @@ internal static class ScreenRenderer
 
         var buttons = Enum.GetValues<ControllerButton>();
         for (var r = 0; r <= buttons.Length; r++) grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        Add(grid, new TextBlock { Text = dark ? "Tema escuro" : "Tema claro", FontSize = Theme.FontCaption, FontWeight = FontWeights.SemiBold, Foreground = text }, 0, 0);
+        Add(grid, new TextBlock { Text = dark ? "Dark theme" : "Light theme", FontSize = Theme.FontCaption, FontWeight = FontWeights.SemiBold, Foreground = text }, 0, 0);
         for (var c = 0; c < Families.Length; c++)
             Add(grid, new TextBlock { Text = Families[c].ToString(), FontSize = Theme.FontCaption, FontWeight = FontWeights.SemiBold, Foreground = text }, 0, c + 1);
         for (var r = 0; r < buttons.Length; r++)
@@ -1138,7 +1138,7 @@ internal static class ScreenRenderer
             {
                 var chip = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Theme.SpaceS };
                 chip.Children.Add(ControllerGlyphs.Create(buttons[r], Families[c], glyphHeight, palette));
-                chip.Children.Add(new TextBlock { Text = "Abrir", FontSize = Theme.FontCaption, Foreground = muted, VerticalAlignment = VerticalAlignment.Center });
+                chip.Children.Add(new TextBlock { Text = "Open", FontSize = Theme.FontCaption, Foreground = muted, VerticalAlignment = VerticalAlignment.Center });
                 Add(grid, chip, r + 1, c + 1);
             }
         }

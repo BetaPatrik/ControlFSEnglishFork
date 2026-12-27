@@ -25,58 +25,58 @@ public sealed partial class AppController
         var baseName = entries.Count == 1
             ? (entries[0].IsContainer ? entries[0].Name : Path.GetFileNameWithoutExtension(entries[0].Name))
             : Path.GetFileName(Path.TrimEndingDirectorySeparator(here.FullPath));
-        if (!WindowsNameRules.ValidateComponent(baseName).IsValid) baseName = "Compactado";
+        if (!WindowsNameRules.ValidateComponent(baseName).IsValid) baseName = "Archive";
         ShowCompressDialog(pane, new CompressPlan(here.FullPath, sources, baseName, CompressionFormat.Zip, CompressionStrength.Normal));
     }
 
     private void ShowCompressDialog(PaneState pane, CompressPlan initial)
     {
         var plan = initial;
-        var dialog = new DialogModal("Compactar", []) { Icon = ActionIcon.Compress };
+        var dialog = new DialogModal("Compress", []) { Icon = ActionIcon.Compress };
         bool Exists(string name) => File.Exists(Path.Join(plan.Folder, name)) || Directory.Exists(Path.Join(plan.Folder, name));
         void Refill()
         {
             var names = plan.Sources.Select(Path.GetFileName).Take(3).ToList();
-            var more = plan.Sources.Count > 3 ? $" e mais {plan.Sources.Count - 3}" : string.Empty;
-            const string numbered = "  (o nome já existia: numerado)";
+            var more = plan.Sources.Count > 3 ? $" and {plan.Sources.Count - 3} more" : string.Empty;
+            const string numbered = "  (name already existed: numbered)";
             // O painel tem o mesmo tamanho para ZIP, 7z e TAR.GZ e para cada compressão (#227): a altura já reserva o texto mais longo de cada linha.
             dialog.LineReserve = new Dictionary<string, IReadOnlyList<string>>
             {
-                ["Arquivo"] = [plan.BaseName + CompressFormats.Select(c => CompressionRequest.Extension(c.Value)).MaxBy(e => e.Length) + numbered],
-                ["Formato"] = [.. CompressFormats.Select(c => FormatDescription(c.Value))],
-                ["Compressão"] = [.. StrengthChoices.Select(c => c.Label)],
+                ["File"] = [plan.BaseName + CompressFormats.Select(c => CompressionRequest.Extension(c.Value)).MaxBy(e => e.Length) + numbered],
+                ["Format"] = [.. CompressFormats.Select(c => FormatDescription(c.Value))],
+                ["Compression"] = [.. StrengthChoices.Select(c => c.Label)],
             };
             dialog.Lines =
             [
-                ("Itens", $"{plan.Sources.Count}: {string.Join(", ", names)}{more}"),
-                ("Destino", plan.Folder),
-                ("Arquivo", plan.FileName(Exists) + (Exists(plan.BaseName + CompressionRequest.Extension(plan.Format)) ? numbered : string.Empty)),
-                ("Formato", FormatDescription(plan.Format)),
-                ("Compressão", StrengthLabel(plan.Strength)),
-                ("Segurança", "links e junctions não são seguidos; nada é sobrescrito"),
+                ("Items", $"{plan.Sources.Count}: {string.Join(", ", names)}{more}"),
+                ("Destination", plan.Folder),
+                ("File", plan.FileName(Exists) + (Exists(plan.BaseName + CompressionRequest.Extension(plan.Format)) ? numbered : string.Empty)),
+                ("Format", FormatDescription(plan.Format)),
+                ("Compression", StrengthLabel(plan.Strength)),
+                ("Security", "links and junctions are not followed; nothing is overwritten"),
             ];
         }
         Refill();
         DialogOption? name = null;
-        name = new DialogOption($"Nome: {plan.BaseName}…", DialogOptionKind.Toggle, () => AskCompressName(plan, newName =>
+        name = new DialogOption($"Name: {plan.BaseName}…", DialogOptionKind.Toggle, () => AskCompressName(plan, newName =>
         {
             plan = plan with { BaseName = newName };
-            name!.Label = $"Nome: {plan.BaseName}…";
+            name!.Label = $"Name: {plan.BaseName}…";
             Refill();
         }), icon: ActionIcon.Rename);
         // Formato e compressão têm várias alternativas escondidas: abrem o seletor (#261) em vez de alternar às cegas.
-        var format = ChoiceOption("Formato", () => plan.Format, AvailableCompressFormats(), picked =>
+        var format = ChoiceOption("Format", () => plan.Format, AvailableCompressFormats(), picked =>
         {
             plan = plan with { Format = picked };
             Refill();
-        }, ActionIcon.Archive, "Compactar");
-        var strength = ChoiceOption("Compressão", () => plan.Strength, StrengthChoices, picked =>
+        }, ActionIcon.Archive, "Compress");
+        var strength = ChoiceOption("Compression", () => plan.Strength, StrengthChoices, picked =>
         {
             plan = plan with { Strength = picked };
             Refill();
-        }, ActionIcon.Density, "Compactar");
-        var cancel = new DialogOption("Cancelar", DialogOptionKind.Safe, () => CloseModal(dialog), icon: ActionIcon.Cancel);
-        dialog.Options.Add(new DialogOption("Compactar", DialogOptionKind.Primary, () =>
+        }, ActionIcon.Density, "Compress");
+        var cancel = new DialogOption("Cancel", DialogOptionKind.Safe, () => CloseModal(dialog), icon: ActionIcon.Cancel);
+        dialog.Options.Add(new DialogOption("Compress", DialogOptionKind.Primary, () =>
         {
             CloseModal(dialog);
             EnqueueCompression(plan, plan.FileName(Exists));
@@ -92,7 +92,7 @@ public sealed partial class AppController
     private void AskCompressName(CompressPlan plan, Action<string> apply)
     {
         var extension = CompressionRequest.Extension(plan.Format);
-        var keyboard = new VirtualKeyboard(TextFieldKind.FileName, $"Nome do compactado (sem “{extension}”)", plan.BaseName,
+        var keyboard = new VirtualKeyboard(TextFieldKind.FileName, $"Archive name (without “{extension}”)", plan.BaseName,
             validator: text => WindowsNameRules.ValidateComponent(text + extension) is { IsValid: false } v ? v.Message : null);
         KeyboardModal? modal = null;
         modal = new KeyboardModal(keyboard, k =>
@@ -113,7 +113,7 @@ public sealed partial class AppController
             Format = plan.Format,
             Strength = plan.Strength,
         };
-        var item = Operations.Enqueue($"Compactar {fileName}", OperationKind.Compress, async (op, ct) =>
+        var item = Operations.Enqueue($"Compress {fileName}", OperationKind.Compress, async (op, ct) =>
         {
             var progress = Operations.ProgressFor(op);
             return await _archives.CompressAsync(request, progress, ct);
@@ -122,7 +122,7 @@ public sealed partial class AppController
         item.Source = plan.Folder;
         item.Destination = request.DestinationPath;
         _compressions[item.Id] = plan;
-        StatusMessage = "Compactação iniciada. Você pode continuar navegando.";
+        StatusMessage = "Compression started. You can keep browsing.";
         RaiseChanged();
     }
 
@@ -130,21 +130,21 @@ public sealed partial class AppController
     {
         var title = result.FinalState switch
         {
-            OperationState.Completed => "Compactado criado",
-            OperationState.CompletedWithWarnings => "Compactado criado com avisos",
-            OperationState.Cancelled => "Compactação cancelada",
-            _ => "Compactação falhou",
+            OperationState.Completed => "Archive created",
+            OperationState.CompletedWithWarnings => "Archive created with warnings",
+            OperationState.Cancelled => "Compression canceled",
+            _ => "Compression failed",
         };
         var lines = new List<(string, string)>();
-        if (result.Destination is { } created) lines.Add(("Arquivo", created));
+        if (result.Destination is { } created) lines.Add(("File", created));
         var included = result.Count(ItemOutcome.Succeeded);
-        if (included > 0) lines.Add(("Arquivos incluídos", included.ToString()));
+        if (included > 0) lines.Add(("Files included", included.ToString()));
         foreach (var problem in result.Items.Where(i => i.Outcome is ItemOutcome.Failed or ItemOutcome.Skipped).Take(6))
             lines.Add(("• " + problem.Name, problem.Message ?? problem.Error.ToString()));
         var dialog = new DialogModal(title, lines) { Message = result.Message, Icon = ResultIcon(result.FinalState) };
-        var close = new DialogOption("Fechar", DialogOptionKind.Safe, () => CloseModal(dialog), icon: ActionIcon.Close);
+        var close = new DialogOption("Close", DialogOptionKind.Safe, () => CloseModal(dialog), icon: ActionIcon.Close);
         if (result.Destination is { } path && File.Exists(path))
-            dialog.Options.Add(new DialogOption("Mostrar o arquivo", DialogOptionKind.Primary, () =>
+            dialog.Options.Add(new DialogOption("Show file", DialogOptionKind.Primary, () =>
             {
                 CloseModal(dialog);
                 Screen = Screen.Browser;
@@ -164,10 +164,10 @@ public sealed partial class AppController
     /// </summary>
     internal static IReadOnlyList<Choice<CompressionFormat>> CompressFormats { get; } =
     [
-        new(CompressionFormat.Zip, "ZIP", "abre em qualquer Windows"),
-        new(CompressionFormat.TarGZip, "TAR.GZ", "comum em Linux/macOS"),
-        new(CompressionFormat.SevenZip, "7z", "menor; abre no 7-Zip e no Explorador do Windows 11 atual (mais lento para criar)"),
-        new(CompressionFormat.Rar, "RAR", "abre no WinRAR; criado pelo WinRAR que você já tem instalado (o ControlFS não inclui nem baixa nada do RAR)"),
+        new(CompressionFormat.Zip, "ZIP", "opens on any Windows PC"),
+        new(CompressionFormat.TarGZip, "TAR.GZ", "common on Linux/macOS"),
+        new(CompressionFormat.SevenZip, "7z", "smaller; opens in 7-Zip and modern Windows 11 Explorer (slower to create)"),
+        new(CompressionFormat.Rar, "RAR", "opens in WinRAR; created by your installed WinRAR (ControlFS does not include or download RAR)"),
     ];
 
     /// <summary>
@@ -175,13 +175,13 @@ public sealed partial class AppController
     /// aparece desativado com o motivo (docs/decisions/0011). Os demais formatos sempre estão disponíveis.
     /// </summary>
     private IReadOnlyList<Choice<CompressionFormat>> AvailableCompressFormats() =>
-        [.. CompressFormats.Select(c => _archives.GetCreationAvailability(c.Value) is { IsAvailable: false } none ? c with { DisabledReason = none.Reason ?? "Indisponível neste PC." } : c)];
+        [.. CompressFormats.Select(c => _archives.GetCreationAvailability(c.Value) is { IsAvailable: false } none ? c with { DisabledReason = none.Reason ?? "Unavailable on this PC." } : c)];
 
     internal static IReadOnlyList<Choice<CompressionStrength>> StrengthChoices { get; } =
     [
-        new(CompressionStrength.Fast, "rápida", "Comprime menos e termina antes."),
-        new(CompressionStrength.Normal, "normal", "O equilíbrio entre tamanho e tempo."),
-        new(CompressionStrength.Maximum, "máxima (mais lenta)", "O menor arquivo possível; demora mais."),
+        new(CompressionStrength.Fast, "fast", "Compresses less and finishes sooner."),
+        new(CompressionStrength.Normal, "normal", "Balanced between size and speed."),
+        new(CompressionStrength.Maximum, "maximum (slower)", "Smallest possible file; takes longer."),
     ];
 
     /// <summary>A linha "Formato" do resumo: o nome e o que o formato tem de bom.</summary>

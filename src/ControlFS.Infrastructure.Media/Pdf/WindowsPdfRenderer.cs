@@ -41,7 +41,7 @@ public sealed class WindowsPdfRenderer : IPdfRenderer
         catch (Exception ex) when (ex is COMException or ArgumentException or InvalidOperationException or NotSupportedException)
         {
             Close(stream, file);
-            throw new PreviewException("O Windows não conseguiu abrir este PDF (arquivo danificado ou recurso sem suporte).", ex);
+            throw new PreviewException("Windows could not open this PDF (corrupt file or unsupported feature).", ex);
         }
         catch
         {
@@ -95,7 +95,7 @@ public sealed class WindowsPdfRenderer : IPdfRenderer
             }
             catch (Exception ex) when (ex is COMException or ArgumentException or InvalidOperationException)
             {
-                throw new PreviewException("O Windows não conseguiu desenhar esta página do PDF.", ex);
+                throw new PreviewException("Windows could not render this PDF page.", ex);
             }
             finally
             {

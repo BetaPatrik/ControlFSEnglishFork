@@ -5,11 +5,82 @@ using ControlFS.Core.Input;
 using ControlFS.Core.Models;
 using ControlFS.Core.Policies;
 using ControlFS.Core.Text;
+using System.Diagnostics;
+using System.IO;
+using System.Runtime.InteropServices;
 
 namespace ControlFS.Application;
 
 public sealed partial class AppController
 {
+    private static bool IsRemovableDrive(string path, string? image = null)
+    {
+        if (string.IsNullOrWhiteSpace(path)) return false;
+        if (image is not null) return true;
+
+        try
+        {
+            var root = Path.GetPathRoot(path);
+            if (string.IsNullOrWhiteSpace(root)) return false;
+
+            return DriveInfo.GetDrives().Any(d =>
+                string.Equals(d.Name.TrimEnd('\\'), root.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase) &&
+                d.DriveType == DriveType.Removable);
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private void EjectRemovableDrive(string path)
+    {
+        var target = Path.GetPathRoot(path)?.TrimEnd('\\');
+        if (string.IsNullOrEmpty(target)) return;
+
+        object? shellObj = null;
+        object? folderObj = null;
+        object? itemObj = null;
+
+        try
+        {
+            var shellType = Type.GetTypeFromProgID("Shell.Application");
+            if (shellType is null) return;
+
+            shellObj = Activator.CreateInstance(shellType);
+            if (shellObj is null) return;
+
+            dynamic shell = shellObj;
+            folderObj = shell.NameSpace(17);
+            if (folderObj is null) return;
+
+            dynamic folder = folderObj;
+            itemObj = folder.ParseName(target);
+            if (itemObj is null) return;
+
+            dynamic item = itemObj;
+            item.InvokeVerb("Eject");
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"Eject failed for '{path}': {ex.Message}");
+        }
+        finally
+        {
+            if (itemObj is not null && Marshal.IsComObject(itemObj)) Marshal.FinalReleaseComObject(itemObj);
+            if (folderObj is not null && Marshal.IsComObject(folderObj)) Marshal.FinalReleaseComObject(folderObj);
+            if (shellObj is not null && Marshal.IsComObject(shellObj)) Marshal.FinalReleaseComObject(shellObj);
+        }
+
+        if (Browser.Location is not null)
+        {
+            Refresh(Browser);
+        }
+    }
+
+    private MenuItem EjectDriveItem(string driveRoot) =>
+        new("Eject", () => EjectRemovableDrive(driveRoot), Icon: ActionIcon.Drive, Placement: MenuPlacement.Quick);
+
     private void HandlePane(PaneState pane, InputAction action)
     {
         if (HandleRegionSwitch(pane, action)) return;
@@ -57,10 +128,8 @@ public sealed partial class AppController
         }
     }
 
-    /// <summary>A grade ocupa a tela toda: esquerda/direita andam entre blocos (Voltar e a barra de caminho sobem de pasta).</summary>
     public bool IsGrid => Settings.View == ViewMode.Grid;
 
-    /// <summary>Colunas da grade e linhas visíveis (LB/RB/gatilhos paginam por tela), publicadas pela view ao medir.</summary>
     public int GridColumns { get; private set; } = 1;
 
     public int GridRowsPerPage { get; private set; } = 1;
@@ -71,24 +140,16 @@ public sealed partial class AppController
         GridRowsPerPage = Math.Max(1, rowsPerPage);
     }
 
-    /// <summary>Alterna lista/grade (preferência salva). O foco continua no mesmo item: ele é guardado pela identidade.</summary>
     internal void ToggleView()
     {
         UpdateSettings(s => s with { View = s.View == ViewMode.Grid ? ViewMode.List : ViewMode.Grid });
-        StatusMessage = $"Exibição em {ViewName(Settings.View)}.";
+        StatusMessage = $"View em {ViewName(Settings.View)}.";
     }
 
     private static string ViewName(ViewMode view) => view == ViewMode.Grid ? "grade" : "lista";
 
-    /// <summary>Alterna a densidade da lista (preferência salva): confortável para TV, compacta para ver mais itens.</summary>
-    /// <summary>Primeira abertura: a densidade ainda pode seguir o aparelho (só até a primeira decisão).</summary>
     private bool _firstRunDensity;
 
-    /// <summary>
-    /// Portáteis (auditoria de UX, P2-7): na primeira abertura num aparelho da faixa compacta (720p/800p), a lista começa
-    /// compacta, que mostra o dobro de linhas. Só vale uma vez e nunca sobrepõe uma escolha salva ou feita nesta sessão; a
-    /// janela chama quando conhece a faixa de layout.
-    /// </summary>
     public void ApplyFirstRunDensity(bool handheld)
     {
         if (!_firstRunDensity) return;
@@ -102,7 +163,7 @@ public sealed partial class AppController
     {
         _firstRunDensity = false;
         UpdateSettings(s => s with { Density = s.Density == ListDensity.Compact ? ListDensity.Comfortable : ListDensity.Compact });
-        StatusMessage = $"Lista {DensityName(Settings.Density)}.";
+        StatusMessage = $"List {DensityName(Settings.Density)}.";
     }
 
     private static string DensityName(ListDensity density) => density == ListDensity.Compact ? "compacta" : "confortável";
@@ -122,7 +183,7 @@ public sealed partial class AppController
         }
         if (entry.IsBlocked)
         {
-            ShowMessage("Entrada bloqueada", [("Nome", entry.Name), ("Motivo", entry.BlockedReason!)], icon: ActionIcon.Error);
+            ShowMessage("Entrada bloqueada", [("Name", entry.Name), ("Motivo", entry.BlockedReason!)], icon: ActionIcon.Error);
             return;
         }
         switch (entry.Kind)
@@ -172,16 +233,15 @@ public sealed partial class AppController
             pane.Location = new ArchiveLocation(archivePath, string.Empty);
             pane.List.SetItems(tree.Children(string.Empty), newLocation: true);
             if (pane.Mode == PaneMode.Browse) RecordRecentFile(archivePath);
-            if (tree.BlockedCount > 0) StatusMessage = $"{Plural.Of(tree.BlockedCount, "entrada", "entradas")} com nome inseguro {Plural.Word(tree.BlockedCount, "foi bloqueada", "foram bloqueadas")}.";
+            if (tree.BlockedCount > 0) StatusMessage = $"{Plural.Of(tree.BlockedCount, "entrada", "entradas")} com Name inseguro {Plural.Word(tree.BlockedCount, "foi bloqueada", "foram bloqueadas")}.";
         }
         catch (ArchiveAccessException ex) when (generation == pane.Generation && ex.Kind is OperationErrorKind.PasswordRequired or OperationErrorKind.WrongPassword)
         {
-            // Cabeçalhos protegidos: sem a senha nem a lista de arquivos pode ser lida.
-            AskArchivePassword(pane, archivePath, ex.Kind == OperationErrorKind.WrongPassword ? "Senha incorreta. Tente novamente." : null);
+            AskArchivePassword(pane, archivePath, ex.Kind == OperationErrorKind.WrongPassword ? "Senha incorreta. Tente Newmente." : null);
         }
         catch (ArchiveAccessException ex) when (generation == pane.Generation)
         {
-            ShowMessage("Não foi possível abrir o compactado", [("Arquivo", Path.GetFileName(archivePath)), ("Motivo", ex.Message)], icon: ActionIcon.Error);
+            ShowMessage("Não foi possível abrir o Compress", [("Arquivo", Path.GetFileName(archivePath)), ("Motivo", ex.Message)], icon: ActionIcon.Error);
         }
         catch (OperationCanceledException)
         {
@@ -193,11 +253,10 @@ public sealed partial class AppController
         }
     }
 
-    /// <summary>Navega com proteção de geração: uma resposta atrasada não atualiza a pasta errada.</summary>
     internal async Task NavigateAsync(PaneState pane, Location target, bool pushHistory, string? focusId = null)
     {
         var generation = ++pane.Generation;
-        var clock = System.Diagnostics.Stopwatch.StartNew();
+        var clock = Stopwatch.StartNew();
         long listed = 0, sorted = 0;
         pane.LoadCts?.Cancel();
         var cts = pane.LoadCts = new CancellationTokenSource();
@@ -222,13 +281,12 @@ public sealed partial class AppController
                     entries = current.Children(archive.InnerPath);
                     break;
                 case ThisPcLocation when pane.Mode == PaneMode.Browse:
-                    entries = await Task.Run(ThisPcEntries, cts.Token); // unidades de rede podem demorar a responder
+                    entries = await Task.Run(ThisPcEntries, cts.Token);
                     break;
                 case RecycleBinLocation when _recycleBin is { } bin && pane.Mode == PaneMode.Browse:
                     entries = RecycledEntries(await Task.Run(() => bin.List(cts.Token), cts.Token));
                     break;
                 case SearchLocation search when pane.Search is { } state && state.Location == search:
-                    // Voltar de um resultado aberto: os resultados guardados reaparecem (a busca não roda de novo).
                     entries = [.. state.VisibleResults()];
                     break;
                 default:
@@ -236,7 +294,7 @@ public sealed partial class AppController
             }
             if (generation != pane.Generation) return;
             if (pushHistory && pane.Location is { } previous) PushHistory(pane, previous);
-            var newLocation = pane.Location != target; // outra pasta: sem item pedido, o foco começa no primeiro
+            var newLocation = pane.Location != target;
             pane.Archive = tree;
             if (tree is null) pane.ArchivePassword = null;
             pane.Location = target;
@@ -248,19 +306,17 @@ public sealed partial class AppController
             if (target is PhysicalLocation p)
             {
                 pane.LastValidPhysical = p;
-                // Abas restauradas carregam em segundo plano: só a aba ativa entra nos recentes.
                 if (pane.Mode == PaneMode.Browse && ReferenceEquals(pane, Browser)) RecordVisit(p.FullPath);
             }
         }
         catch (FileOperationException ex) when (generation == pane.Generation)
         {
-            ShowMessage("Não foi possível abrir a pasta", [("Pasta", target.DisplayPath), ("Motivo", ex.Message)], icon: ActionIcon.Error);
+            ShowMessage("Não foi possível abrir a Folder", [("Folder", target.DisplayPath), ("Motivo", ex.Message)], icon: ActionIcon.Error);
             if (pane.Location is null) FallbackAfterFailedOpen(pane);
         }
         catch (Exception ex) when (generation == pane.Generation && ex is IOException or UnauthorizedAccessException)
         {
-            // Ex.: unidade de DVD sem disco, pendrive removido: categoria legível, texto do sistema só nos detalhes.
-            ShowError("Não foi possível abrir a pasta", [("Pasta", target.DisplayPath)], ex, "Abrir pasta");
+            ShowError("Não foi possível abrir a Folder", [("Folder", target.DisplayPath)], ex, "Abrir Folder");
             if (pane.Location is null) FallbackAfterFailedOpen(pane);
         }
         catch (OperationCanceledException)
@@ -272,14 +328,14 @@ public sealed partial class AppController
             var beforeRender = clock.ElapsedMilliseconds;
             RaiseChanged();
             if (generation == pane.Generation && Trace is { } trace && target is PhysicalLocation)
-                trace($"Pasta aberta: {pane.List.Items.Count} itens; listagem {listed} ms, ordenação {sorted} ms, desenho {clock.ElapsedMilliseconds - beforeRender} ms, total {clock.ElapsedMilliseconds} ms");
+                trace($"Folder aberta: {pane.List.Items.Count} itens; listagem {listed} ms, ordenação {sorted} ms, desenho {clock.ElapsedMilliseconds - beforeRender} ms, total {clock.ElapsedMilliseconds} ms");
         }
     }
 
     private void FallbackAfterFailedOpen(PaneState pane)
     {
         if (pane.Mode == PaneMode.PickFolder) CancelPicker();
-        else if (ReferenceEquals(pane, Browser)) GoHome(); // uma aba em segundo plano não tira a aba ativa da tela
+        else if (ReferenceEquals(pane, Browser)) GoHome();
     }
 
     private static void PushHistory(PaneState pane, Location current)
@@ -295,10 +351,6 @@ public sealed partial class AppController
             Track(NavigateAsync(pane, location, pushHistory: false, focusId ?? pane.List.FocusedId));
     }
 
-    /// <summary>
-    /// Voltar: fecha modo transitório (seleção), depois retorna à localização anterior válida;
-    /// sem histórico, sobe para a tela inicial (que só encerra com confirmação).
-    /// </summary>
     private void Back(PaneState pane)
     {
         if (pane.List.SelectionCount > 0)
@@ -323,7 +375,6 @@ public sealed partial class AppController
         {
             var (location, focusId) = pane.Back.Pop();
             if (pane.Location is { } current) pane.Forward.Push((current, pane.List.FocusedId));
-            // Compactado já fechado ou busca substituída por outra: não há o que restaurar, segue voltando.
             if ((location is ArchiveLocation && pane.Archive is null) || (location is SearchLocation old && pane.Search?.Location != old))
             {
                 Back(pane);
@@ -355,8 +406,6 @@ public sealed partial class AppController
         }
     }
 
-    // ---------- Menus ----------
-
     private void ShowItemMenu(PaneState pane)
     {
         if (pane.IsLoading) return;
@@ -378,10 +427,9 @@ public sealed partial class AppController
         var marked = pane.List.SelectedEntries.Where(e => e.FullPath is not null).ToList();
         if (marked.Count > 0 && pane.Location is PhysicalLocation)
         {
-            // Compactados marcados: "extrair cada um" vem primeiro, então Norte e depois Sul extraem o lote (#69).
             var markedArchives = MarkedArchives(marked);
-            MenuItem? extractEach = markedArchives.Count == 0 ? null : new MenuItem($"Extrair cada um para a própria pasta ({markedArchives.Count})", () => BeginBatchExtraction(pane, markedArchives),
-                Detail: marked.Any(e => e.Kind != EntryKind.File || !ArchiveFormats.HasExtractableExtension(e.Name)) ? "Itens que não são compactados ficam de fora." : null, Icon: ActionIcon.Extract);
+            MenuItem? extractEach = markedArchives.Count == 0 ? null : new MenuItem($"Extract cada um para a própria Folder ({markedArchives.Count})", () => BeginBatchExtraction(pane, markedArchives),
+                Detail: marked.Any(e => e.Kind != EntryKind.File || !ArchiveFormats.HasExtractableExtension(e.Name)) ? "Itens que não são Compresss ficam de fora." : null, Icon: ActionIcon.Extract);
             var copy = new MenuItem($"Copiar {Plural.Of(marked.Count, "item", "itens")}", () => PutOnClipboard(pane, marked, FileOperationKind.Copy), FileOpsUnavailable,
                 Icon: ActionIcon.Copy, Placement: MenuPlacement.Quick, ShortLabel: "Copiar");
             PushModal(new MenuModal($"{Plural.Of(marked.Count, "item", "itens")} {Plural.Word(marked.Count, "marcado", "marcados")}",
@@ -389,7 +437,7 @@ public sealed partial class AppController
                 .. extractEach is null ? Array.Empty<MenuItem>() : [extractEach],
                 new MenuItem($"Recortar {Plural.Of(marked.Count, "item", "itens")}", () => PutOnClipboard(pane, marked, FileOperationKind.Move), FileOpsUnavailable, Icon: ActionIcon.Cut, Placement: MenuPlacement.Quick, ShortLabel: "Recortar"),
                 copy,
-                new MenuItem("Renomear em lote…", () => BeginBatchRename(pane, marked), FileOpsUnavailable,
+                new MenuItem("ReNamear em lote…", () => BeginBatchRename(pane, marked), FileOpsUnavailable,
                     Detail: "Numeração, localizar e substituir, prefixo e sufixo ou maiúsculas, com prévia.", Icon: ActionIcon.Rename),
                 new MenuItem($"Copiar {Plural.Of(marked.Count, "item", "itens")} para…", () => BeginTransferTo(pane, marked, FileOperationKind.Copy), FileOpsUnavailable, Icon: ActionIcon.CopyTo),
                 new MenuItem($"Mover {Plural.Of(marked.Count, "item", "itens")} para…", () => BeginTransferTo(pane, marked, FileOperationKind.Move), FileOpsUnavailable, Icon: ActionIcon.MoveTo),
@@ -411,12 +459,12 @@ public sealed partial class AppController
         if (entry is { IsContainer: true, FullPath: { } folderPath })
             items.Add(new MenuItem("Abrir no Explorador de Arquivos", () => RunShell(s => s.Open(folderPath), external: true), ShellUnavailable, Icon: ActionIcon.OpenExternal, Section: "Abrir"));
         if (entry is { IsContainer: true, FullPath: { } tabPath } && pane.Mode == PaneMode.Browse)
-            items.Add(new MenuItem("Abrir em nova aba", () => OpenInNewTab(tabPath), NewTabUnavailable, Icon: ActionIcon.NewTab, Section: "Abrir"));
+            items.Add(new MenuItem("Abrir em New aba", () => OpenInNewTab(tabPath), NewTabUnavailable, Icon: ActionIcon.NewTab, Section: "Abrir"));
         if (entry is { Kind: EntryKind.Directory, FullPath: not null } && pane.Location is PhysicalLocation)
         {
             items.Add(new MenuItem("Recortar", () => PutOnClipboard(pane, [entry], FileOperationKind.Move), FileOpsUnavailable, Icon: ActionIcon.Cut, Section: "Organizar", Placement: MenuPlacement.Quick));
             items.Add(new MenuItem("Copiar", () => PutOnClipboard(pane, [entry], FileOperationKind.Copy), FileOpsUnavailable, Icon: ActionIcon.Copy, Section: "Organizar", Placement: MenuPlacement.Quick));
-            items.Add(new MenuItem("Renomear…", () => BeginRename(pane, entry), FileOpsUnavailable, Icon: ActionIcon.Rename, Section: "Organizar", Placement: MenuPlacement.Quick));
+            items.Add(new MenuItem("ReNamear…", () => BeginRename(pane, entry), FileOpsUnavailable, Icon: ActionIcon.Rename, Section: "Organizar", Placement: MenuPlacement.Quick));
             items.Add(new MenuItem("Copiar para…", () => BeginTransferTo(pane, [entry], FileOperationKind.Copy), FileOpsUnavailable, Icon: ActionIcon.CopyTo, Section: "Organizar"));
             items.Add(new MenuItem("Mover para…", () => BeginTransferTo(pane, [entry], FileOperationKind.Move), FileOpsUnavailable, Icon: ActionIcon.MoveTo, Section: "Organizar"));
             items.AddRange(OtherPaneTransferItems(pane, [entry], "Organizar"));
@@ -425,21 +473,20 @@ public sealed partial class AppController
         }
         if (entry is { IsContainer: true, FullPath: { } favoritePath }) items.Add(FavoriteToggleItem(favoritePath, section: "Favoritos"));
         var here = HereSection(pane);
-        if (pane.Location is PhysicalLocation current) items.Add(FavoriteToggleItem(current.FullPath, "esta pasta", here));
+        if (pane.Location is PhysicalLocation current) items.Add(FavoriteToggleItem(current.FullPath, "esta Folder", here));
         if (Clipboard is not null) items.Add(new MenuItem(PasteLabel, () => Paste(pane), PasteUnavailable(pane), Icon: ActionIcon.Paste, Section: here, Placement: MenuPlacement.Quick, ShortLabel: "Colar"));
-        items.Add(new MenuItem("Nova pasta aqui", () => BeginCreateFolder(pane), pane.Location is PhysicalLocation ? null : "Disponível apenas em pastas do disco.", Icon: ActionIcon.NewFolder, Section: here));
+        items.Add(new MenuItem("New Folder aqui", () => BeginCreateFolder(pane), pane.Location is PhysicalLocation ? null : "Disponível apenas em Folders do disco.", Icon: ActionIcon.NewFolder, Section: here));
         if (TerminalItem(pane, here) is { } terminal) items.Add(terminal);
         if (entry is null && pane.Location is PhysicalLocation usageHere) items.Add(DiskUsageItem(usageHere.FullPath, here));
         items.AddRange(SelectionItems(pane));
-        if (entry is { Kind: EntryKind.Directory or EntryKind.KnownFolder or EntryKind.Drive, FullPath: { } usagePath }) items.Add(DiskUsageItem(usagePath, "Informações"));
-        if (entry is not null) items.Add(new MenuItem("Propriedades", () => ShowProperties(entry), Icon: ActionIcon.Properties, Section: "Informações", Placement: MenuPlacement.Quick));
+        if (entry is { Kind: EntryKind.Directory or EntryKind.KnownFolder or EntryKind.Drive, FullPath: { } usagePath }) items.Add(DiskUsageItem(usagePath, "Information"));
+        if (entry is not null) items.Add(new MenuItem("Propriedades", () => ShowProperties(entry), Icon: ActionIcon.Properties, Section: "Information", Placement: MenuPlacement.Quick));
         PushModal(new MenuModal(entry?.Name ?? "Ações", items)
         {
             Icon = entry is null ? ActionIcon.Folder : EntryIcon(entry), Subtitle = entry is null ? pane.Location?.DisplayPath : TypeNameOf(entry), TitledSection = here,
         });
     }
 
-    /// <summary>Meu computador: só o que vale para uma unidade (nada de marcar, colar ou criar pasta aqui).</summary>
     private void ShowDriveMenu(PaneState pane, string? image = null, bool imageChecked = false)
     {
         if (!imageChecked && DeferForImage(pane.List.Focused?.FullPath, found => ShowDriveMenu(pane, found, imageChecked: true))) return;
@@ -448,20 +495,17 @@ public sealed partial class AppController
         {
             items.Add(new MenuItem("Abrir", () => OpenEntry(pane, drive), Icon: ActionIcon.OpenFolder, Placement: MenuPlacement.Quick));
             items.Add(new MenuItem("Abrir no Explorador de Arquivos", () => RunShell(s => s.Open(path), external: true), ShellUnavailable, Icon: ActionIcon.OpenExternal));
-            items.Add(new MenuItem("Abrir em nova aba", () => OpenInNewTab(path), NewTabUnavailable, Icon: ActionIcon.NewTab, Placement: MenuPlacement.Quick, ShortLabel: "Nova aba"));
+            items.Add(new MenuItem("Abrir em New aba", () => OpenInNewTab(path), NewTabUnavailable, Icon: ActionIcon.NewTab, Placement: MenuPlacement.Quick, ShortLabel: "New aba"));
             items.Add(FavoriteToggleItem(path));
             items.Add(new MenuItem("Propriedades", () => ShowProperties(drive), Icon: ActionIcon.Properties, Placement: MenuPlacement.Quick));
             items.Add(DiskUsageItem(path));
             if (image is not null) items.Add(UnmountItem(path, image));
+			else if (IsRemovableDrive(path)) items.Add(EjectDriveItem(path));
         }
-        items.Add(new MenuItem("Atualizar", () => Refresh(pane), Icon: ActionIcon.Refresh, Placement: MenuPlacement.Quick));
-        PushModal(new MenuModal(pane.List.Focused?.Name ?? "Meu computador", items) { Icon = pane.List.Focused is null ? ActionIcon.ThisPc : ActionIcon.Drive });
+        items.Add(new MenuItem("Refresh", () => Refresh(pane), Icon: ActionIcon.Refresh, Placement: MenuPlacement.Quick));
+        PushModal(new MenuModal(pane.List.Focused?.Name ?? "My Computer", items) { Icon = pane.List.Focused is null ? ActionIcon.ThisPc : ActionIcon.Drive });
     }
 
-    /// <summary>
-    /// "Marcar todos (N)" e "Limpar marcação (N)", com as contagens. Unidades, pastas especiais e entradas bloqueadas
-    /// nunca são marcadas. Só no navegador (o seletor de pasta não marca).
-    /// </summary>
     private List<MenuItem> SelectionItems(PaneState pane)
     {
         var items = new List<MenuItem>();
@@ -469,13 +513,13 @@ public sealed partial class AppController
         var list = pane.List;
         var selectable = list.SelectableCount;
         if (list.SelectionCount < selectable || selectable == 0)
-            items.Add(new MenuItem($"Marcar todos ({selectable})", () =>
+            items.Add(new MenuItem($"Select All ({selectable})", () =>
             {
                 list.SelectAll();
                 StatusMessage = $"{Plural.Of(list.SelectionCount, "item", "itens")} {Plural.Word(list.SelectionCount, "marcado", "marcados")}.";
-            }, selectable == 0 ? "Nada aqui pode ser marcado." : null, Icon: ActionIcon.SelectAll, Section: "Seleção"));
+            }, selectable == 0 ? "Nada aqui pode ser marcado." : null, Icon: ActionIcon.SelectAll, Section: "selected"));
         if (list.SelectionCount > 0)
-            items.Add(new MenuItem($"Limpar marcação ({list.SelectionCount})", list.ClearSelection, Icon: ActionIcon.ClearSelection, Section: "Seleção"));
+            items.Add(new MenuItem($"Limpar marcação ({list.SelectionCount})", list.ClearSelection, Icon: ActionIcon.ClearSelection, Section: "selected"));
         return items;
     }
 
@@ -488,56 +532,50 @@ public sealed partial class AppController
         {
             var folder = Path.GetDirectoryName(file)!;
             var stem = ArchiveFormats.StemOf(file);
-            items.Add(new MenuItem($"Abrir compactado ({ArchiveFormats.DisplayName(format)})", () => Track(OpenArchiveAsync(pane, file)), Icon: ActionIcon.Archive, Section: "Compactado"));
-            extract = new MenuItem($"Extrair para \"{stem}\"", () => BeginExtraction(file, folder, dedicated: true, null, string.Empty), Icon: ActionIcon.Extract, Section: "Compactado");
+            items.Add(new MenuItem($"Open archive ({ArchiveFormats.DisplayName(format)})", () => Track(OpenArchiveAsync(pane, file)), Icon: ActionIcon.Archive, Section: "Compress"));
+            extract = new MenuItem($"Extract to \"{stem}\"", () => BeginExtraction(file, folder, dedicated: true, null, string.Empty), Icon: ActionIcon.Extract, Section: "Compress");
             items.Add(extract);
-            items.Add(new MenuItem("Extrair aqui", () => BeginExtraction(file, folder, dedicated: false, null, string.Empty), Icon: ActionIcon.Extract, Section: "Compactado"));
-            items.Add(new MenuItem("Extrair para…", () => PickDestinationThenExtract(file, folder, null, string.Empty), Icon: ActionIcon.Extract, Section: "Compactado"));
-            items.AddRange(OtherPaneExtractItems(pane, file, null, string.Empty, "Compactado"));
+            items.Add(new MenuItem("Extract here", () => BeginExtraction(file, folder, dedicated: false, null, string.Empty), Icon: ActionIcon.Extract, Section: "Compress"));
+            items.Add(new MenuItem("Extract to…", () => PickDestinationThenExtract(file, folder, null, string.Empty), Icon: ActionIcon.Extract, Section: "Compress"));
+            items.AddRange(OtherPaneExtractItems(pane, file, null, string.Empty, "Compress"));
             items.Add(TestIntegrityItem(file));
         }
-        if (IsPreviewableImage(entry)) items.Add(new MenuItem("Visualizar imagem", () => OpenImagePreview(pane, entry), ImagePreviewUnavailable, Icon: ActionIcon.Image, Section: "Abrir"));
-        else if (IsPlayableVideo(entry)) items.Add(new MenuItem("Assistir aqui", () => OpenVideo(pane, entry), MediaUnavailable, Detail: "Tela cheia com os codecs do Windows; nada é executado.", Icon: ActionIcon.Video, Section: "Abrir"));
-        else if (IsPlayableAudio(entry)) items.Add(new MenuItem("Ouvir aqui", () => OpenAudioPreview(pane, entry), MediaUnavailable, Detail: "Com os codecs do Windows; nada é executado.", Icon: ActionIcon.Audio, Section: "Abrir"));
-        else if (IsPdf(entry)) items.Add(new MenuItem("Visualizar PDF", () => OpenPdfPreview(pane, entry), PdfPreviewUnavailable, Detail: "Só as páginas; links e anexos nunca abrem.", Icon: ActionIcon.Pdf, Section: "Abrir"));
+        if (IsPreviewableImage(entry)) items.Add(new MenuItem("Visualize Image", () => OpenImagePreview(pane, entry), ImagePreviewUnavailable, Icon: ActionIcon.Image, Section: "Abrir"));
+        else if (IsPlayableVideo(entry)) items.Add(new MenuItem("Watch here", () => OpenVideo(pane, entry), MediaUnavailable, Detail: "Tela cheia com os codecs do Windows; nada é executado.", Icon: ActionIcon.Video, Section: "Abrir"));
+        else if (IsPlayableAudio(entry)) items.Add(new MenuItem("Listen here", () => OpenAudioPreview(pane, entry), MediaUnavailable, Detail: "Com os codecs do Windows; nada é executado.", Icon: ActionIcon.Audio, Section: "Abrir"));
+        else if (IsPdf(entry)) items.Add(new MenuItem("Visualize PDF", () => OpenPdfPreview(pane, entry), PdfPreviewUnavailable, Detail: "Só as páginas; links e anexos nunca abrem.", Icon: ActionIcon.Pdf, Section: "Abrir"));
         else if (!ArchiveFormats.CanExtract(format))
-            items.Add(new MenuItem("Visualizar como texto", () => OpenTextPreview(pane, entry), Detail: "Somente leitura; nada é executado.", Icon: ActionIcon.Text, Section: "Abrir"));
+            items.Add(new MenuItem("Visualize text", () => OpenTextPreview(pane, entry), Detail: "Somente leitura; nada é executado.", Icon: ActionIcon.Text, Section: "Abrir"));
         items.Add(new MenuItem(entry.IsSteamGame ? "Jogar…" : ExecutableFiles.IsPotentiallyExecutable(file) ? "Executar…" : "Abrir com o aplicativo padrão",
             () => OpenExternally(entry, file), ShellUnavailable, Icon: entry.IsSteamGame ? ActionIcon.Game : ExecutableFiles.IsPotentiallyExecutable(file) ? ActionIcon.Run : ActionIcon.Open, Section: "Abrir",
             Placement: MenuPlacement.Quick, ShortLabel: entry.IsSteamGame ? "Jogar" : ExecutableFiles.IsPotentiallyExecutable(file) ? "Executar" : "Abrir"));
         if (MountItem(file) is { } mount) items.Add(mount);
         items.Add(new MenuItem("Abrir com…", () => RunShell(s => s.OpenWith(file), external: true), ShellUnavailable,
             Detail: "Escolher o programa na caixa do Windows.", Icon: ActionIcon.OpenWith, Section: "Abrir"));
-        items.Add(new MenuItem("Mostrar no Explorador de Arquivos", () => RunShell(s => s.RevealInExplorer(file), external: true), ShellUnavailable, Icon: ActionIcon.Reveal, Section: "Abrir"));
-        items.Add(new MenuItem("Recortar", () => PutOnClipboard(pane, [entry], FileOperationKind.Move), FileOpsUnavailable, Icon: ActionIcon.Cut, Section: "Organizar", Placement: MenuPlacement.Quick));
-        items.Add(new MenuItem("Copiar", () => PutOnClipboard(pane, [entry], FileOperationKind.Copy), FileOpsUnavailable, Icon: ActionIcon.Copy, Section: "Organizar", Placement: MenuPlacement.Quick));
-        items.Add(new MenuItem("Renomear…", () => BeginRename(pane, entry), FileOpsUnavailable, Icon: ActionIcon.Rename, Section: "Organizar", Placement: MenuPlacement.Quick));
-        items.Add(new MenuItem("Copiar para…", () => BeginTransferTo(pane, [entry], FileOperationKind.Copy), FileOpsUnavailable, Icon: ActionIcon.CopyTo, Section: "Organizar"));
-        items.Add(new MenuItem("Mover para…", () => BeginTransferTo(pane, [entry], FileOperationKind.Move), FileOpsUnavailable, Icon: ActionIcon.MoveTo, Section: "Organizar"));
+        items.Add(new MenuItem("Open in File Explorer", () => RunShell(s => s.RevealInExplorer(file), external: true), ShellUnavailable, Icon: ActionIcon.Reveal, Section: "Abrir"));
+        items.Add(new MenuItem("Cut", () => PutOnClipboard(pane, [entry], FileOperationKind.Move), FileOpsUnavailable, Icon: ActionIcon.Cut, Section: "Organizar", Placement: MenuPlacement.Quick));
+        items.Add(new MenuItem("Copy", () => PutOnClipboard(pane, [entry], FileOperationKind.Copy), FileOpsUnavailable, Icon: ActionIcon.Copy, Section: "Organizar", Placement: MenuPlacement.Quick));
+        items.Add(new MenuItem("Rename", () => BeginRename(pane, entry), FileOpsUnavailable, Icon: ActionIcon.Rename, Section: "Organizar", Placement: MenuPlacement.Quick));
+        items.Add(new MenuItem("Copy to…", () => BeginTransferTo(pane, [entry], FileOperationKind.Copy), FileOpsUnavailable, Icon: ActionIcon.CopyTo, Section: "Organizar"));
+        items.Add(new MenuItem("Move to…", () => BeginTransferTo(pane, [entry], FileOperationKind.Move), FileOpsUnavailable, Icon: ActionIcon.MoveTo, Section: "Organizar"));
         items.AddRange(OtherPaneTransferItems(pane, [entry], "Organizar"));
-        items.Add(new MenuItem("Compactar…", () => BeginCompress(pane, [entry]), Icon: ActionIcon.Compress, Section: "Organizar", Placement: MenuPlacement.Quick));
-        items.Add(new MenuItem("Excluir…", () => BeginDelete(pane, [entry]), FileOpsUnavailable, Icon: ActionIcon.Delete, Section: "Organizar", Placement: MenuPlacement.Quick));
+        items.Add(new MenuItem("Compress", () => BeginCompress(pane, [entry]), Icon: ActionIcon.Compress, Section: "Organizar", Placement: MenuPlacement.Quick));
+        items.Add(new MenuItem("Delete", () => BeginDelete(pane, [entry]), FileOpsUnavailable, Icon: ActionIcon.Delete, Section: "Organizar", Placement: MenuPlacement.Quick));
         var here = HereSection(pane);
-        if (pane.Location is PhysicalLocation current) items.Add(FavoriteToggleItem(current.FullPath, "esta pasta", here));
+        if (pane.Location is PhysicalLocation current) items.Add(FavoriteToggleItem(current.FullPath, "esta Folder", here));
         if (Clipboard is not null) items.Add(new MenuItem(PasteLabel, () => Paste(pane), PasteUnavailable(pane), Icon: ActionIcon.Paste, Section: here, Placement: MenuPlacement.Quick, ShortLabel: "Colar"));
-        items.Add(new MenuItem("Nova pasta aqui", () => BeginCreateFolder(pane), Icon: ActionIcon.NewFolder, Section: here));
+        items.Add(new MenuItem("New folder", () => BeginCreateFolder(pane), Icon: ActionIcon.NewFolder, Section: here));
         if (TerminalItem(pane, here) is { } terminal) items.Add(terminal);
         items.AddRange(SelectionItems(pane));
-        items.Add(new MenuItem("Propriedades", () => ShowProperties(entry), Icon: ActionIcon.Properties, Section: "Informações", Placement: MenuPlacement.Quick));
-        // Compactado: o rodapé anuncia "Extrair…" neste botão, então o menu abre em "Extrair para <nome>"; os demais, no
-        // primeiro bloco da grade.
+        items.Add(new MenuItem("Properties", () => ShowProperties(entry), Icon: ActionIcon.Properties, Section: "Information", Placement: MenuPlacement.Quick));
         PushModal(new MenuModal(entry.Name, items) { Icon = EntryIcon(entry, format), Subtitle = TypeNameOf(entry), FocusOn = extract, TitledSection = here });
     }
 
-    /// <summary>
-    /// Grupo das ações sobre a pasta aberta (não sobre o item em foco), sempre com título, mesmo sob a grade:
-    /// "Nesta pasta (Downloads)".
-    /// </summary>
     private static string HereSection(PaneState pane) =>
-        pane.Location is PhysicalLocation here ? $"Nesta pasta ({FolderName(here.FullPath)})" : "Nesta pasta";
+        pane.Location is PhysicalLocation here ? $"Nesta Folder ({FolderName(here.FullPath)})" : "Nesta Folder";
 
     private MenuItem TestIntegrityItem(string archivePath) => new("Testar integridade", () => BeginArchiveTest(archivePath),
-        Detail: "Lê todas as entradas e confere o CRC sem extrair nada. Não é antivírus.", Icon: ActionIcon.Test, Section: "Compactado");
+        Detail: "Lê todas as entradas e confere o CRC sem Extract nada. Não é antivírus.", Icon: ActionIcon.Test, Section: "Compress");
 
     private void ShowArchiveMenu(PaneState pane, ArchiveLocation archive)
     {
@@ -545,29 +583,24 @@ public sealed partial class AppController
         var folder = Path.GetDirectoryName(path)!;
         var stem = ArchiveFormats.StemOf(path);
         var selected = pane.List.SelectedIds.Select(ArchiveTree.PathFromId).Where(p => p.Length > 0).ToList();
-        var extractAll = new MenuItem($"Extrair tudo para \"{stem}\"", () => BeginExtraction(path, folder, dedicated: true, null, string.Empty), Icon: ActionIcon.Extract, Section: "Extrair");
+        var extractAll = new MenuItem($"Extract all to \"{stem}\"", () => BeginExtraction(path, folder, dedicated: true, null, string.Empty), Icon: ActionIcon.Extract, Section: "Extract");
         var items = new List<MenuItem>
         {
             extractAll,
-            new("Extrair tudo aqui (pasta do arquivo)", () => BeginExtraction(path, folder, dedicated: false, null, string.Empty), Icon: ActionIcon.Extract, Section: "Extrair"),
-            new("Extrair tudo para…", () => PickDestinationThenExtract(path, folder, null, string.Empty), Icon: ActionIcon.Extract, Section: "Extrair"),
+            new("Extract all here (Folder of archive)", () => BeginExtraction(path, folder, dedicated: false, null, string.Empty), Icon: ActionIcon.Extract, Section: "Extract"),
+            new("Extract all to…", () => PickDestinationThenExtract(path, folder, null, string.Empty), Icon: ActionIcon.Extract, Section: "Extract"),
         };
-        items.AddRange(OtherPaneExtractItems(pane, path, selected.Count > 0 ? selected : null, selected.Count > 0 ? archive.InnerPath : string.Empty, "Extrair"));
+        items.AddRange(OtherPaneExtractItems(pane, path, selected.Count > 0 ? selected : null, selected.Count > 0 ? archive.InnerPath : string.Empty, "Extract"));
         var noSelection = selected.Count == 0 ? "Marque entradas primeiro (botão de marcar)." : null;
-        var extractSelection = new MenuItem($"Extrair seleção ({selected.Count}) para \"{stem}\"", () => BeginExtraction(path, folder, dedicated: true, selected, archive.InnerPath), noSelection, Icon: ActionIcon.Extract, Section: "Extrair");
+        var extractSelection = new MenuItem($"Extract selected ({selected.Count}) para \"{stem}\"", () => BeginExtraction(path, folder, dedicated: true, selected, archive.InnerPath), noSelection, Icon: ActionIcon.Extract, Section: "Extract");
         items.Add(extractSelection);
-        items.Add(new MenuItem($"Extrair seleção ({selected.Count}) para…", () => PickDestinationThenExtract(path, folder, selected, archive.InnerPath), noSelection, Icon: ActionIcon.Extract, Section: "Extrair"));
+        items.Add(new MenuItem($"Extract selected ({selected.Count}) para…", () => PickDestinationThenExtract(path, folder, selected, archive.InnerPath), noSelection, Icon: ActionIcon.Extract, Section: "Extract"));
         items.AddRange(SelectionItems(pane));
         items.Add(TestIntegrityItem(path));
-        items.Add(new MenuItem("Informações do compactado", () => ShowArchiveInfo(pane), Icon: ActionIcon.Info, Section: "Compactado"));
-        // Com entradas marcadas, o rodapé anuncia "Extrair seleção": o menu abre já nela (Norte e depois Sul extraem).
+        items.Add(new MenuItem("Information do Compress", () => ShowArchiveInfo(pane), Icon: ActionIcon.Info, Section: "Compress"));
         PushModal(new MenuModal(Path.GetFileName(path) + " (somente leitura)", items) { Icon = ActionIcon.Archive, FocusOn = selected.Count > 0 ? extractSelection : extractAll });
     }
 
-    /// <summary>
-    /// Menu do app (Start): as ações mais usadas em blocos (Colar, Nova pasta, Nova aba, Atualizar, Ir para caminho,
-    /// Operações, Configurações, Início, Tela cheia) e o resto numa lista curta que termina em Sair. Os ajustes ficam em Configurações.
-    /// </summary>
     private void ShowAppMenu()
     {
         var pane = Browser;
@@ -575,98 +608,91 @@ public sealed partial class AppController
         const MenuPlacement quick = MenuPlacement.Quick;
         List<MenuItem> items =
         [
-            new("Configurações…", ShowSettings, Detail: "Tema, exibição, sons, controles, privacidade e atualizações. Sempre o primeiro bloco do Menu.", Icon: ActionIcon.Settings, Placement: quick),
-            new(PasteLabel, () => Paste(pane), inBrowser ? PasteUnavailable(pane) : "Abra uma pasta do disco para colar.", Icon: ActionIcon.Paste, Placement: quick, ShortLabel: "Colar"),
-            new("Nova pasta", () => BeginCreateFolder(pane), inBrowser && pane.Location is PhysicalLocation ? null : "Abra uma pasta do disco primeiro.", Icon: ActionIcon.NewFolder, Placement: quick),
-            new("Nova aba", NewTabHere, NewTabUnavailable, Detail: "Abre a pasta atual numa aba nova. Com 2+ abas, L2/R2 trocam de aba.", Icon: ActionIcon.NewTab, Placement: quick),
-            new("Atualizar", () => Refresh(pane), inBrowser ? null : "Nada para atualizar na tela inicial.", Icon: ActionIcon.Refresh, Placement: quick),
-            new("Ir para caminho…", () => BeginGoToPath(pane), Detail: "Digite ou cole o caminho de uma pasta (ex.: D:\\Jogos).", Icon: ActionIcon.GoToPath, Placement: quick, ShortLabel: "Caminho"),
+            new("Configure…", ShowSettings, Detail: "Theme, View, sons, controles, privacidade e atualizações. Sempre o primeiro bloco do Menu.", Icon: ActionIcon.Settings, Placement: quick),
+            new(PasteLabel, () => Paste(pane), inBrowser ? PasteUnavailable(pane) : "Abra uma Folder do disco para colar.", Icon: ActionIcon.Paste, Placement: quick, ShortLabel: "Colar"),
+            new("New folder", () => BeginCreateFolder(pane), inBrowser && pane.Location is PhysicalLocation ? null : "Abra uma Folder do disco primeiro.", Icon: ActionIcon.NewFolder, Placement: quick),
+            new("New tab", NewTabHere, NewTabUnavailable, Detail: "Abre a Folder atual numa aba New. Com 2+ abas, L2/R2 trocam de aba.", Icon: ActionIcon.NewTab, Placement: quick),
+            new("Refresh", () => Refresh(pane), inBrowser ? null : "Nada para Refresh na tela inicial.", Icon: ActionIcon.Refresh, Placement: quick),
+            new("Ir para caminho…", () => BeginGoToPath(pane), Detail: "Digite ou cole o caminho de uma Folder (ex.: D:\\Jogos).", Icon: ActionIcon.GoToPath, Placement: quick, ShortLabel: "Caminho"),
             new($"Operações ({Plural.Of(Operations.ActiveCount, "ativa", "ativas")})", ShowOperations, Operations.Items.Count == 0 && History.Entries.Count == 0 ? "Nenhuma operação registrada." : null,
                 Icon: ActionIcon.Operations, Placement: quick, ShortLabel: "Operações"),
-            new("Ir para o início", GoHome, Screen == Screen.Home ? "Você já está no início." : null, Icon: ActionIcon.Home, Placement: quick, ShortLabel: "Início"),
+            new("Ir para o início", GoHome, Screen == Screen.Home ? "Você já está no início." : null, Icon: ActionIcon.Home, Placement: quick, ShortLabel: "Home"),
             FullScreenTile(),
-            new("Ir para pasta acima…", () => ShowPathMenu(pane), inBrowser && BuildBreadcrumbs(pane).Count > 1 ? null : "Não há pastas acima desta.",
+            new("Ir para Folder acima…", () => ShowPathMenu(pane), inBrowser && BuildBreadcrumbs(pane).Count > 1 ? null : "Não há Folders acima desta.",
                 Detail: "Também pela barra de caminho (botão de ombro esquerdo).", Icon: ActionIcon.FolderUp, Section: "Navegar"),
-            new(_tabs.Count > 1 ? $"Abas ({ActiveTab + 1} de {_tabs.Count})…" : "Abas…", ShowTabMenu, inBrowser || _closedTabs.Count > 0 ? null : "Abra uma pasta primeiro.",
+            new(_tabs.Count > 1 ? $"Abas ({ActiveTab + 1} de {_tabs.Count})…" : "Abas…", ShowTabMenu, inBrowser || _closedTabs.Count > 0 ? null : "Abra uma Folder primeiro.",
                 Detail: "Fechar e trocar de aba. Com 2+ abas, também pela faixa acima da barra superior (Cima).", Icon: ActionIcon.Tabs, Section: "Navegar"),
-            new(Settings.DualPane ? "Dois painéis: ligado" : "Dois painéis: desligado", ToggleDualPane,
+            new(Settings.DualPane ? "Dois painéis: on" : "Dois painéis: off", ToggleDualPane,
                 Detail: DualPaneFits ? "Lado a lado; L3 (Tab) troca de painel e Ações copia ou move para o outro." : "Esta tela é estreita: com a opção ligada, os dois aparecem numa tela maior.",
                 Icon: ActionIcon.DualPane, Section: "Navegar"),
             new("Reabrir aba fechada", ReopenClosedTab, ReopenClosedTabUnavailable, Detail: "A última aba fechada volta com o local e o histórico dela.", Icon: ActionIcon.ReopenTab, Section: "Navegar"),
             .. UndoMenuItems(),
             PhoneMenuItem(),
-            new("Esvaziar área de transferência", ClearClipboard, Clipboard is null ? "A área de transferência está vazia." : null, Icon: ActionIcon.Clear, Section: "ControlFS"),
-            new("Mais da equipe", ShowPromo, Detail: "Outros aplicativos oficiais da equipe: NextBoost PRO e Console Mode.", Icon: ActionIcon.Game, Section: "ControlFS"),
-            new("Ajuda e tutorial…", ShowHelpMenu, Detail: "Tutorial guiado, boas-vindas, Mais da equipe e Sobre.", Icon: ActionIcon.Help, Section: "ControlFS"),
-            new("Sobre o ControlFS", ShowAbout, Detail: $"Versão {AppVersion} · licença AGPL-3.0-only", Icon: ActionIcon.About, Section: "ControlFS"),
-            new("Sair", ShowExitDialog, Icon: ActionIcon.Exit, Section: "ControlFS"),
+            new("Clear clipboard", ClearClipboard, Clipboard is null ? "A área de transferência está vazia." : null, Icon: ActionIcon.Clear, Section: "ControlFS"),
+            new("More from the team", ShowPromo, Detail: "Outros aplicativos oficiais da equipe: NextBoost PRO e Console Mode.", Icon: ActionIcon.Game, Section: "ControlFS"),
+            new("Help and tutorial…", ShowHelpMenu, Detail: "Tutorial guiado, boas-vindas, Mais da equipe e Sobre.", Icon: ActionIcon.Help, Section: "ControlFS"),
+            new("About ControlFS", ShowAbout, Detail: $"Versão {AppVersion} · licença AGPL-3.0-only", Icon: ActionIcon.About, Section: "ControlFS"),
+            new("Quit", ShowExitDialog, Icon: ActionIcon.Exit, Section: "ControlFS"),
         ];
         PushModal(new MenuModal("Menu", items));
     }
 
-    /// <summary>
-    /// Configurações (Menu → Configurações): todos os ajustes, em grupos. Ajustes curtos e independentes são blocos na grade
-    /// do grupo, com o valor atual (#227); os de descrição longa e os que abrem outra tela ficam na lista abaixo da grade.
-    /// Alternar um ajuste mantém o menu aberto com o texto novo e o foco nele; Voltar fecha. Opções com tela própria
-    /// (controle ativo, teste, joysticks, atualizações) fecham Configurações e abrem essa tela, como os outros submenus.
-    /// </summary>
     internal void ShowSettings() =>
-        PushModal(new MenuModal("Configurações", SettingsItems(), sectionGrids: true, iconGrid: true) { Icon = ActionIcon.Settings, Reload = SettingsItems });
+        PushModal(new MenuModal("Configure", SettingsItems(), sectionGrids: true, iconGrid: true) { Icon = ActionIcon.Settings, Reload = SettingsItems });
 
     private List<MenuItem> SettingsItems()
     {
         var pane = Browser;
         var inBrowser = Screen == Screen.Browser;
         var sort = pane.List.Sort;
-        const string view = "Exibição", privacy = "Busca e privacidade", controls = "Controles", app = "ControlFS";
+        const string view = "View", privacy = "Busca e privacidade", controls = "Controls", app = "ControlFS";
         const MenuPlacement tile = MenuPlacement.Quick;
-        // Valores são estados, nunca verbos (#227): o mesmo texto no bloco, no rótulo por extenso e no Narrador.
-        static string OnOff(bool on) => on ? "ligado" : "desligado";
-        var details = DetailsPanelVisible ? "visível" : "oculto";
-        var hidden = Settings.ShowHidden ? "visíveis" : "escondidos";
-        var subfolders = SearchIncludesSubfolders ? "incluídas" : "ignoradas";
-        const string settingsContext = "Configurações";
+        static string OnOff(bool on) => on ? "on" : "off";
+        var details = DetailsPanelVisible ? "shown" : "hidden";
+        var hidden = Settings.ShowHidden ? "shown" : "hidden";
+        var subfolders = SearchIncludesSubfolders ? "include" : "ignore";
+        const string settingsContext = "Configure";
         return
         [
-            ChoiceRow("Exibição", Settings.View, ViewChoices, SetView, ActionIcon.View, section: view, placement: tile, shortLabel: "Exibição", context: settingsContext,
+            ChoiceRow("View", Settings.View, ViewChoices, SetView, ActionIcon.View, section: view, placement: tile, shortLabel: "View", context: settingsContext,
                 detail: "Lista ou grade de ícones grandes (também R3 ou Ctrl+G)."),
             ChoiceRow("Densidade da lista", Settings.Density, DensityChoices, SetDensity, ActionIcon.Density, section: view, placement: tile, shortLabel: "Densidade", context: settingsContext,
                 detail: "Confortável: duas linhas, para TV. Compacta: uma linha com tipo, tamanho e data; na grade, blocos menores."),
             new($"Painel de detalhes: {details}", ToggleDetailsPanel,
                 Detail: $"Ícone, tipo, tamanho e datas do item em foco ao lado da {ViewName(Settings.View)}. A escolha vale para a {ViewName(Settings.View)} e fica salva.", Icon: ActionIcon.DetailsPane, Section: view, KeepOpen: true,
                 Placement: tile, ShortLabel: "Detalhes", Value: details),
-            ChoiceRow("Tema", Settings.Theme, ThemeChoices, SetTheme, ActionIcon.Theme, section: view, placement: tile, shortLabel: "Tema", context: settingsContext,
-                detail: "Automático segue o modo de apps do Windows (Configurações → Personalização → Cores). Muda na hora."),
+            ChoiceRow("Theme", Settings.Theme, ThemeChoices, SetTheme, ActionIcon.Theme, section: view, placement: tile, shortLabel: "Theme", context: settingsContext,
+                detail: "Automático segue o modo de apps do Windows (Configure → Personalização → Cores). Muda na hora."),
             ChoiceRow("Cor de destaque", Settings.Accent, AccentChoices, SetAccent, ActionIcon.Accent, section: view, placement: tile, shortLabel: "Destaque", context: settingsContext,
-                detail: "Cor do foco, do cursor e dos símbolos em destaque. Todas as opções mantêm o contraste nos dois temas."),
+                detail: "Cor do foco, do cursor e dos símbolos em destaque. Todas as opções mantêm o contraste nos dois Themes."),
             ChoiceRow("Ordenar por", sort.Field, SortChoices, field => pane.List.SetSort(sort with { Field = field }), ActionIcon.Sort, section: view, placement: tile, shortLabel: "Ordenar", context: settingsContext,
-                detail: "Critério da lista e da grade desta pasta: nome, tipo, tamanho ou data. Pastas vêm sempre primeiro.", disabledReason: inBrowser ? null : "Abra uma pasta primeiro."),
+                detail: "Critério da lista e da grade desta Folder: Name, tipo, tamanho ou data. Folders vêm sempre primeiro.", disabledReason: inBrowser ? null : "Abra uma Folder primeiro."),
             new($"Ordem: {(sort.Descending ? "decrescente" : "crescente")}", () => pane.List.SetSort(sort with { Descending = !sort.Descending }),
-                inBrowser ? null : "Abra uma pasta primeiro.", Detail: "Crescente: A→Z, menor e mais antigo primeiro. Decrescente: o contrário.", Icon: ActionIcon.SortOrder, Section: view, KeepOpen: true,
+                inBrowser ? null : "Abra uma Folder primeiro.", Detail: "Crescente: A→Z, menor e mais antigo primeiro. Decrescente: o contrário.", Icon: ActionIcon.SortOrder, Section: view, KeepOpen: true,
                 Placement: tile, ShortLabel: "Ordem", Value: sort.Descending ? "decrescente" : "crescente"),
-            new($"Itens ocultos: {hidden}", () =>
+            new($"Itens invisibles: {hidden}", () =>
             {
                 UpdateSettings(s => s with { ShowHidden = !s.ShowHidden });
                 if (inBrowser) Refresh(pane);
-            }, Detail: "Arquivos e pastas marcados como ocultos no Windows. A escolha fica salva e vale para todas as pastas.",
-                Icon: ActionIcon.Hidden, Section: view, KeepOpen: true, Placement: tile, ShortLabel: "Ocultos", Value: hidden),
+            }, Detail: "Arquivos e Folders marcados como invisibles no Windows. A escolha fica salva e vale para todas as Folders.",
+                Icon: ActionIcon.Hidden, Section: view, KeepOpen: true, Placement: tile, ShortLabel: "invisibles", Value: hidden),
             new($"Tela cheia: {OnOff(Settings.FullScreen)}", ToggleFullScreen,
                 Detail: "Ocupa a tela inteira, sem a barra do Windows; fica salva para a próxima vez. Também F11 ou o botão ao lado de minimizar.",
                 Icon: Settings.FullScreen ? ActionIcon.ExitFullScreen : ActionIcon.FullScreen, Section: view, KeepOpen: true, ShortLabel: "Tela cheia"),
-            new($"Busca em subpastas: {subfolders}", () => SearchIncludesSubfolders = !SearchIncludesSubfolders,
+            new($"Search includes subfolders: {subfolders}", () => SearchIncludesSubfolders = !SearchIncludesSubfolders,
                 Detail: "Vale para a próxima busca (Select/View).", Icon: ActionIcon.Subfolders, Section: privacy, KeepOpen: true,
-                Placement: tile, ShortLabel: "Subpastas", Value: subfolders),
+                Placement: tile, ShortLabel: "SubFolders", Value: subfolders),
             new($"Recentes: {OnOff(Settings.RememberRecents)}", ToggleRememberRecents,
-                Detail: "Pastas e arquivos abertos, só neste computador. Desligar apaga as listas.", Icon: ActionIcon.Recent, Section: privacy, KeepOpen: true,
+                Detail: "Folders e arquivos abertos, só neste computador. Desligar apaga as listas.", Icon: ActionIcon.Recent, Section: privacy, KeepOpen: true,
                 Placement: tile, ShortLabel: "Recentes", Value: OnOff(Settings.RememberRecents)),
             new($"Restaurar abas ao abrir: {OnOff(Settings.RestoreTabs)}", ToggleRestoreTabs,
-                Detail: "Com 2+ abas abertas, reabre as mesmas pastas na próxima vez; pastas que sumiram mostram o início. Desligar apaga a lista.", Icon: ActionIcon.Tabs, Section: privacy, KeepOpen: true,
+                Detail: "Com 2+ abas abertas, reabre as mesmas Folders na próxima vez; Folders que sumiram mostram o início. Desligar apaga a lista.", Icon: ActionIcon.Tabs, Section: privacy, KeepOpen: true,
                 Placement: tile, ShortLabel: "Restaurar abas", Value: OnOff(Settings.RestoreTabs)),
             new($"Sugestões do teclado: {OnOff(Settings.KeyboardSuggestions)}", ToggleKeyboardSuggestions,
-                Detail: "Nomes digitados antes e desta pasta, só neste computador; nunca em senhas. Desligar apaga o histórico.", Icon: ActionIcon.Keyboard, Section: privacy, KeepOpen: true,
+                Detail: "Names digitados antes e desta Folder, só neste computador; nunca em senhas. Desligar apaga o histórico.", Icon: ActionIcon.Keyboard, Section: privacy, KeepOpen: true,
                 Placement: tile, ShortLabel: "Sugestões", Value: OnOff(Settings.KeyboardSuggestions)),
             new("Apagar onde os vídeos pararam", ForgetAllPositions, PlaybackPositions is null ? "Posições não são lembradas nesta compilação." : null,
-                Detail: "O reprodutor lembra onde cada vídeo parou (só neste computador, sem guardar nomes) para oferecer \"Continuar\".", Icon: ActionIcon.Erase, Section: privacy, KeepOpen: true, ShortLabel: "Apagar posições"),
+                Detail: "O reprodutor lembra onde cada vídeo parou (só neste computador, sem guardar Names) para oferecer \"Continuar\".", Icon: ActionIcon.Erase, Section: privacy, KeepOpen: true, ShortLabel: "Apagar posições"),
             ChoiceRow("Confirmar com", Settings.Convention, ConventionChoices, c => UpdateSettings(s => s with { Convention = c }), ActionIcon.Accept, section: controls, placement: tile,
                 shortLabel: "Confirmar", context: settingsContext, detail: "Troca comportamento e legendas de confirmar/voltar."),
             ChoiceRow("Legendas", Settings.LabelStyle, LabelStyleChoices, style => UpdateSettings(s => s with { LabelStyle = style }), ActionIcon.Labels, section: controls, placement: tile,
@@ -696,12 +722,10 @@ public sealed partial class AppController
         ];
     }
 
-    // ---------- Criar pasta ----------
-
     public void BeginCreateFolder(PaneState pane)
     {
         if (pane.Location is not PhysicalLocation location) return;
-        var keyboard = new VirtualKeyboard(TextFieldKind.FileName, "Nome da nova pasta", "Nova pasta");
+        var keyboard = new VirtualKeyboard(TextFieldKind.FileName, "Name of New Folder", "New Folder");
         KeyboardModal? modal = null;
         modal = new KeyboardModal(keyboard, async k =>
         {
@@ -711,7 +735,7 @@ public sealed partial class AppController
                 var created = await Task.Run(() => _fs.CreateDirectory(location.FullPath, name));
                 CloseModal(modal!);
                 await NavigateAsync(pane, location, pushHistory: false, focusId: created.Id);
-                StatusMessage = $"Pasta \"{created.Name}\" criada.";
+                StatusMessage = $"Folder \"{created.Name}\" created.";
             }
             catch (FileOperationException ex)
             {
@@ -720,8 +744,6 @@ public sealed partial class AppController
         });
         PushModal(modal);
     }
-
-    // ---------- Seletor de pasta interno ----------
 
     internal void OpenFolderPicker(string title, string startPath, Action<string> onPicked, Action? onCancel = null)
     {
@@ -740,9 +762,9 @@ public sealed partial class AppController
         var here = Picker.Location as PhysicalLocation;
         var items = new List<MenuItem>
         {
-            new("Escolher esta pasta", () => CompletePicker(here!.FullPath), here is null ? "Nenhuma pasta aberta." : null, here?.FullPath, Icon: ActionIcon.Choose),
-            new("Criar pasta aqui", () => BeginCreateFolder(Picker), here is null ? "Nenhuma pasta aberta." : null, Icon: ActionIcon.NewFolder),
-            new("Ir para pasta acima…", () => ShowPathMenu(Picker), BuildBreadcrumbs(Picker).Count > 1 ? null : "Não há pastas acima desta.", Icon: ActionIcon.FolderUp),
+            new("Escolher esta Folder", () => CompletePicker(here!.FullPath), here is null ? "Nenhuma Folder aberta." : null, here?.FullPath, Icon: ActionIcon.Choose),
+            new("Criar Folder aqui", () => BeginCreateFolder(Picker), here is null ? "Nenhuma Folder aberta." : null, Icon: ActionIcon.NewFolder),
+            new("Ir para Folder acima…", () => ShowPathMenu(Picker), BuildBreadcrumbs(Picker).Count > 1 ? null : "Não há Folders acima desta.", Icon: ActionIcon.FolderUp),
             new("Ir para outro local", ShowPickerPlaces, Icon: ActionIcon.Drive),
             new("Ir para caminho…", () => BeginGoToPath(Picker), Icon: ActionIcon.GoToPath),
             new("Cancelar escolha", CancelPicker, Icon: ActionIcon.Cancel),
@@ -750,7 +772,6 @@ public sealed partial class AppController
         PushModal(new MenuModal(PickerTitle, items) { Icon = ActionIcon.Folder });
     }
 
-    /// <summary>Ícone do item no cabeçalho do menu de ações: o mesmo tipo que a lista mostra.</summary>
     private static ActionIcon EntryIcon(FileEntry entry, ArchiveFormat format = ArchiveFormat.Unknown) => entry switch
     {
         { IsSteamGame: true } => ActionIcon.Game,
@@ -764,7 +785,6 @@ public sealed partial class AppController
         _ => ActionIcon.File,
     };
 
-    /// <summary>Ícone de um local do início nos menus (unidade, lixeira, favorito indisponível, pasta).</summary>
     private static ActionIcon PlaceIcon(FileEntry place) => place.Kind switch
     {
         EntryKind.Drive => ActionIcon.Drive,
@@ -776,7 +796,7 @@ public sealed partial class AppController
     {
         var items = BuildPlaces().Where(p => p.FullPath is not null)
             .Select(p => new MenuItem(p.Name, () => Track(NavigateAsync(Picker, new PhysicalLocation(p.FullPath!), pushHistory: true)),
-                p.IsBlocked ? "Favorito indisponível: a pasta não existe ou não está acessível." : null, p.IsBlocked ? p.FullPath : p.Detail, Icon: PlaceIcon(p)))
+                p.IsBlocked ? "Favorito indisponível: a Folder não existe ou não está acessível." : null, p.IsBlocked ? p.FullPath : p.Detail, Icon: PlaceIcon(p)))
             .ToList();
         PushModal(new MenuModal("Locais", items) { Icon = ActionIcon.Drive });
     }
@@ -802,19 +822,17 @@ public sealed partial class AppController
         cancel?.Invoke();
     }
 
-    // ---------- Informações ----------
-
     private void ShowProperties(FileEntry entry)
     {
         var lines = new List<(string, string)>
         {
-            ("Nome", entry.Name),
+            ("Name", entry.Name),
             ("Caminho", entry.FullPath ?? "—"),
-            ("Tipo", entry.Kind == EntryKind.Drive ? EntryText.TypeName(entry) : entry.IsContainer ? "Pasta" : entry.Extension.Length > 0 ? $"Arquivo {entry.Extension}" : "Arquivo"),
+            ("Tipo", entry.Kind == EntryKind.Drive ? EntryText.TypeName(entry) : entry.IsContainer ? "Folder" : entry.Extension.Length > 0 ? $"Arquivo {entry.Extension}" : "Arquivo"),
         };
         if (entry.Volume is { TotalBytes: > 0 } volume)
         {
-            if (volume.FileSystem is { } fileSystem) lines.Add(("Sistema de arquivos", fileSystem));
+            if (volume.FileSystem is { } fileSystem) lines.Add(("SisTheme de arquivos", fileSystem));
             lines.Add(("Capacidade", $"{EntryText.Size(volume.TotalBytes)} ({volume.TotalBytes:N0} bytes)"));
             lines.Add(("Livre", EntryText.Size(volume.FreeBytes)));
             lines.Add(("Usado", $"{EntryText.Size(volume.UsedBytes)} ({volume.UsedFraction:P0})"));
@@ -824,9 +842,9 @@ public sealed partial class AppController
         if (entry.Modified is { } modified) lines.Add(("Modificado", modified.LocalDateTime.ToString("g")));
         var attributes = new List<string>();
         if (entry.IsReadOnly) attributes.Add("somente leitura");
-        if (entry.IsHidden) attributes.Add("oculto");
-        if (entry.IsSystem) attributes.Add("sistema");
-        if (entry.IsReparsePoint) attributes.Add("link/ponto de nova análise");
+        if (entry.IsHidden) attributes.Add("invisible");
+        if (entry.IsSystem) attributes.Add("sisTheme");
+        if (entry.IsReparsePoint) attributes.Add("link/ponto de New análise");
         if (attributes.Count > 0) lines.Add(("Atributos", string.Join(", ", attributes)));
         if (entry.Detail is { } detail) lines.Add(("Detalhes", detail));
         var dialog = ShowMessage("Propriedades", lines, icon: ActionIcon.Properties);
@@ -836,12 +854,12 @@ public sealed partial class AppController
 
     private void ShowArchiveEntryInfo(FileEntry entry)
     {
-        var lines = new List<(string, string)> { ("Nome", entry.Name), ("Caminho no compactado", ArchiveTree.PathFromId(entry.Id)) };
+        var lines = new List<(string, string)> { ("Name", entry.Name), ("Caminho no Compress", ArchiveTree.PathFromId(entry.Id)) };
         lines.Add(("Tamanho", entry.Size is long s ? FormatBytes(s) : "desconhecido"));
         if (entry.Detail is { } d) lines.Add(("Compressão", d));
         if (entry.Modified is { } m) lines.Add(("Modificado", m.LocalDateTime.ToString("g")));
         if (entry.IsEncrypted) lines.Add(("Proteção", "protegido por senha"));
-        ShowMessage("Entrada do compactado", lines, "Somente leitura. Use o menu de ações para extrair.", icon: ActionIcon.Archive);
+        ShowMessage("Entrada do Compress", lines, "Somente leitura. Use o menu de ações para Extract.", icon: ActionIcon.Archive);
     }
 
     private void ShowArchiveInfo(PaneState pane)
@@ -854,14 +872,14 @@ public sealed partial class AppController
             ("Formato", ArchiveFormats.DisplayName(info.Format)),
             ("Entradas", info.Entries.Count.ToString()),
             ("Arquivos", tree.FileCount.ToString()),
-            ("Tamanho descompactado", info.DeclaredTotalSize is long total ? FormatBytes(total) + " (declarado)" : "desconhecido"),
+            ("Tamanho desCompress", info.DeclaredTotalSize is long total ? FormatBytes(total) + " (declarado)" : "desconhecido"),
             ("Senha", tree.EncryptedCount > 0 ? $"{Plural.Of(tree.EncryptedCount, "entrada protegida", "entradas protegidas")}" : info.HasEncryptedEntries ? "há entradas protegidas" : "não"),
-            ("Bloqueadas (nome recusado)", tree.BlockedCount.ToString()),
+            ("Bloqueadas (Name recusado)", tree.BlockedCount.ToString()),
             ("Bloqueadas (links/especiais)", tree.LinkCount.ToString()),
             ("Verificação", info.Capabilities.CanVerifyIntegrity ? "CRC durante a extração" : "indisponível"),
         };
         foreach (var limitation in info.Limitations) lines.Add(("Limitação", limitation));
-        ShowMessage("Informações do compactado", lines, icon: ActionIcon.Archive);
+        ShowMessage("Information do Compress", lines, icon: ActionIcon.Archive);
     }
 
     internal static string FormatBytes(long bytes) => bytes switch
@@ -877,7 +895,7 @@ public sealed partial class AppController
         SortField.Type => "tipo",
         SortField.Size => "tamanho",
         SortField.Modified => "data",
-        _ => "nome",
+        _ => "Name",
     };
 
     private static string LabelStyleName(ButtonLabelStyle style) => style switch

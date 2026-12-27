@@ -70,7 +70,7 @@ public sealed partial class PinnedDirectory : IDisposable
         var relative = Path.GetRelativePath(Path.GetFullPath(root), Path.GetFullPath(folder));
         if (relative == ".") return [];
         if (relative == ".." || relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal) || Path.IsPathRooted(relative))
-            throw new FileOperationException(OperationErrorKind.PathRejected, "Caminho fora da pasta de destino autorizada.");
+            throw new FileOperationException(OperationErrorKind.PathRejected, "Path is outside the authorized destination folder.");
         return relative.Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries);
     }
 
@@ -81,7 +81,7 @@ public sealed partial class PinnedDirectory : IDisposable
     public bool MoveHere(string source, string name, bool replace)
     {
         if (name.Length == 0 || name.Contains(Path.DirectorySeparatorChar) || name.Contains(Path.AltDirectorySeparatorChar) || name is "." or "..")
-            throw new FileOperationException(OperationErrorKind.PathRejected, "Nome inválido para o destino.");
+            throw new FileOperationException(OperationErrorKind.PathRejected, "Invalid destination name.");
         if (!OperatingSystem.IsWindows()) return MovePortable(source, Path.Join(FullPath, name), replace);
         return MoveWindows(source, name, replace);
     }
@@ -105,7 +105,7 @@ public sealed partial class PinnedDirectory : IDisposable
             chain.Add(rootHandle);
             var rootFinal = FinalPath(rootHandle);
             if (expectedRootIdentity is not null && !string.Equals(rootFinal, expectedRootIdentity, StringComparison.OrdinalIgnoreCase))
-                throw new FileOperationException(OperationErrorKind.DestinationTraversesLink, "A pasta de destino foi trocada durante a operação.");
+                throw new FileOperationException(OperationErrorKind.DestinationTraversesLink, "The destination folder was replaced during the operation.");
             var current = root;
             var currentFinal = rootFinal;
             foreach (var component in components)
@@ -124,21 +124,21 @@ public sealed partial class PinnedDirectory : IDisposable
                 }
                 catch (FileNotFoundException)
                 {
-                    throw new FileOperationException(OperationErrorKind.DestinationTraversesLink, $"A pasta \"{component}\" mudou durante a operação.");
+                    throw new FileOperationException(OperationErrorKind.DestinationTraversesLink, $"The folder \"{component}\" changed during the operation.");
                 }
                 catch (DirectoryNotFoundException)
                 {
-                    throw new FileOperationException(OperationErrorKind.DestinationTraversesLink, $"A pasta \"{component}\" mudou durante a operação.");
+                    throw new FileOperationException(OperationErrorKind.DestinationTraversesLink, $"The folder \"{component}\" changed during the operation.");
                 }
                 chain.Add(handle);
                 var attributes = Attributes(handle);
                 if ((attributes & AttributeReparsePoint) != 0)
-                    throw new FileOperationException(OperationErrorKind.DestinationTraversesLink, $"\"{component}\" é um link ou junction; não será seguido.");
+                    throw new FileOperationException(OperationErrorKind.DestinationTraversesLink, $"\"{component}\" is a link or junction; it will not be followed.");
                 if ((attributes & AttributeDirectory) == 0) throw Collision(component, current);
                 // O handle precisa ser exatamente o filho esperado da pasta anterior (já presa).
                 var final = FinalPath(handle);
                 if (!string.Equals(final, currentFinal + "\\" + component, StringComparison.OrdinalIgnoreCase))
-                    throw new FileOperationException(OperationErrorKind.DestinationTraversesLink, $"A pasta \"{component}\" mudou durante a operação ou aponta para outro lugar.");
+                    throw new FileOperationException(OperationErrorKind.DestinationTraversesLink, $"The folder \"{component}\" changed during the operation or points elsewhere.");
                 currentFinal = final;
             }
             return new PinnedDirectory(current, chain) { RootIdentity = rootFinal };
@@ -152,8 +152,8 @@ public sealed partial class PinnedDirectory : IDisposable
 
     private static FileOperationException Collision(string component, string path) =>
         IsLinkByPath(path)
-            ? new FileOperationException(OperationErrorKind.DestinationTraversesLink, $"\"{component}\" é um link ou junction; não será seguido.")
-            : new FileOperationException(OperationErrorKind.NameCollision, $"\"{component}\" já existe como arquivo; não pode ser usado como pasta.");
+            ? new FileOperationException(OperationErrorKind.DestinationTraversesLink, $"\"{component}\" is a link or junction; it will not be followed.")
+            : new FileOperationException(OperationErrorKind.NameCollision, $"\"{component}\" already exists as a file; it cannot be used as a folder.");
 
     [SupportedOSPlatform("windows")]
     private static SafeFileHandle OpenDirectory(string path, bool followLinks)
@@ -254,27 +254,27 @@ public sealed partial class PinnedDirectory : IDisposable
 
     private static Exception ToException(int error, string? path) => error switch
     {
-        2 => new FileNotFoundException("Item não encontrado.", path),
-        3 => new DirectoryNotFoundException("Pasta não encontrada."),
-        5 => new UnauthorizedAccessException("Permissão negada."),
-        _ => new IOException($"Erro do Windows {error}.", unchecked((int)0x80070000 | error)),
+        2 => new FileNotFoundException("Item not found.", path),
+        3 => new DirectoryNotFoundException("Folder not found."),
+        5 => new UnauthorizedAccessException("Permission denied."),
+        _ => new IOException($"Windows error {error}.", unchecked((int)0x80070000 | error)),
     };
 
     // ---------------- Portátil (sem garantia contra corrida) ----------------
 
     private static PinnedDirectory OpenPortable(string root, IReadOnlyList<string> components, bool create)
     {
-        if (!Directory.Exists(root)) throw new DirectoryNotFoundException("A pasta de destino não existe.");
+        if (!Directory.Exists(root)) throw new DirectoryNotFoundException("The destination folder does not exist.");
         var current = root;
         foreach (var component in components)
         {
             current = Path.Join(current, component);
             if (IsLinkByPath(current))
-                throw new FileOperationException(OperationErrorKind.DestinationTraversesLink, $"\"{component}\" é um link ou junction; não será seguido.");
+                throw new FileOperationException(OperationErrorKind.DestinationTraversesLink, $"\"{component}\" is a link or junction; it will not be followed.");
             if (!Directory.Exists(current))
             {
                 if (File.Exists(current) || !create) throw File.Exists(current) ? Collision(component, current)
-                    : new FileOperationException(OperationErrorKind.DestinationTraversesLink, $"A pasta \"{component}\" mudou durante a operação.");
+                    : new FileOperationException(OperationErrorKind.DestinationTraversesLink, $"The folder \"{component}\" changed during the operation.");
                 Directory.CreateDirectory(current);
             }
         }

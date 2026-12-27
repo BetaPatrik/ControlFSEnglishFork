@@ -22,9 +22,9 @@ internal static class RarWriter
         string workingDirectory, string temp, string destination, CompressionStrength strength, TimeSpan stallTimeout, CancellationToken ct)
     {
         var names = ListedNames(plan);
-        if (names.Count == 0) return new OperationResult(OperationState.Failed, results, OperationErrorKind.Unknown, "Nada para compactar.");
+        if (names.Count == 0) return new OperationResult(OperationState.Failed, results, OperationErrorKind.Unknown, "Nothing to compress.");
         if (names.Any(n => n.AsSpan().IndexOfAnyInRange('\0', '\u001f') >= 0))
-            return new OperationResult(OperationState.Failed, results, OperationErrorKind.InvalidName, "Um nome contém caracteres de controle e não pode ir para o RAR.");
+            return new OperationResult(OperationState.Failed, results, OperationErrorKind.InvalidName, "A name contains control characters and cannot be added to a RAR archive.");
 
         var listFolder = Path.Join(Path.GetTempPath(), "controlfs-rar-" + Guid.NewGuid().ToString("N"));
         try
@@ -39,20 +39,20 @@ internal static class RarWriter
             {
                 case RarRunStatus.Cancelled:
                     TryDelete(temp);
-                    return new OperationResult(OperationState.Cancelled, results, OperationErrorKind.Cancelled, "Compactação cancelada; nenhum arquivo foi criado.");
+                    return new OperationResult(OperationState.Cancelled, results, OperationErrorKind.Cancelled, "Compression canceled; no file was created.");
                 case RarRunStatus.Stalled:
                     TryDelete(temp);
-                    return new OperationResult(OperationState.Failed, results, OperationErrorKind.Unknown, "O WinRAR parou de responder e foi encerrado; nada foi criado.");
+                    return new OperationResult(OperationState.Failed, results, OperationErrorKind.Unknown, "WinRAR stopped responding and was terminated; nothing was created.");
                 case RarRunStatus.CouldNotStart:
                     TryDelete(temp);
-                    return new OperationResult(OperationState.Failed, results, OperationErrorKind.Unknown, "Não foi possível iniciar o WinRAR. Confira se ele continua instalado.");
+                    return new OperationResult(OperationState.Failed, results, OperationErrorKind.Unknown, "Could not start WinRAR. Check that it is still installed.");
             }
 
             if (run.ExitCode is not (0 or 1) || !HasRar5Signature(temp))
             {
                 TryDelete(temp);
                 var (kind, message) = run.ExitCode is 0 or 1
-                    ? (OperationErrorKind.Unknown, "O WinRAR terminou, mas não gerou um arquivo RAR válido; nada foi criado.")
+                    ? (OperationErrorKind.Unknown, "WinRAR finished, but did not produce a valid RAR file; nothing was created.")
                     : Describe(run.ExitCode, run.Output);
                 return new OperationResult(OperationState.Failed, results, kind, message);
             }
@@ -61,14 +61,14 @@ internal static class RarWriter
             foreach (var item in plan.Where(p => !p.IsDirectory)) results.Add(new ItemResult(item.EntryName, ItemOutcome.Succeeded));
             var warning = run.ExitCode == 1;
             return new OperationResult(warning ? OperationState.CompletedWithWarnings : OperationState.Completed, results,
-                Message: warning ? "O WinRAR avisou de problemas (por exemplo, um arquivo em uso): confira se tudo entrou no compactado." : null,
+                Message: warning ? "WinRAR reported warnings (for example, a file in use): verify that everything was included in the archive." : null,
                 Destination: destination);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             TryDelete(temp);
             var (kind, message) = Security.ErrorMapper.Map(ex);
-            if (File.Exists(destination) && kind == OperationErrorKind.Unknown) (kind, message) = (OperationErrorKind.AlreadyExists, $"\"{Path.GetFileName(destination)}\" foi criado por outro programa enquanto compactávamos.");
+            if (File.Exists(destination) && kind == OperationErrorKind.Unknown) (kind, message) = (OperationErrorKind.AlreadyExists, $"\"{Path.GetFileName(destination)}\" was created by another program while compressing.");
             return new OperationResult(OperationState.Failed, results, kind, message);
         }
         finally
@@ -116,20 +116,20 @@ internal static class RarWriter
     public static (OperationErrorKind Kind, string Message) Describe(int exitCode, string output)
     {
         var detail = LastLine(output);
-        var suffix = detail.Length > 0 ? $" Detalhe do WinRAR: {detail}" : string.Empty;
+        var suffix = detail.Length > 0 ? $" WinRAR detail: {detail}" : string.Empty;
         return exitCode switch
         {
-            2 => (OperationErrorKind.Unknown, "O WinRAR encontrou um erro fatal; nada foi criado." + suffix),
-            3 => (OperationErrorKind.Corrupt, "O WinRAR acusou erro de checksum; nada foi criado." + suffix),
-            4 => (OperationErrorKind.AccessDenied, "O WinRAR não pôde gravar em um arquivo bloqueado; nada foi criado." + suffix),
-            5 => (OperationErrorKind.InsufficientSpace, "O WinRAR não conseguiu gravar (disco cheio ou sem permissão); nada foi criado." + suffix),
-            6 => (OperationErrorKind.AccessDenied, "O WinRAR não conseguiu abrir um arquivo de origem (em uso ou sem permissão); nada foi criado." + suffix),
-            7 => (OperationErrorKind.Unknown, "O WinRAR recusou os parâmetros; esta versão pode não ser compatível." + suffix),
-            8 => (OperationErrorKind.InsufficientSpace, "O WinRAR ficou sem memória; nada foi criado." + suffix),
-            9 => (OperationErrorKind.AccessDenied, "O WinRAR não conseguiu criar o arquivo na pasta de destino; nada foi criado." + suffix),
-            10 => (OperationErrorKind.Unknown, "O WinRAR não encontrou os itens a compactar; nada foi criado." + suffix),
-            255 => (OperationErrorKind.Cancelled, "O WinRAR foi interrompido; nada foi criado."),
-            _ => (OperationErrorKind.Unknown, $"O WinRAR terminou com o código {exitCode}; nada foi criado." + suffix),
+            2 => (OperationErrorKind.Unknown, "WinRAR encountered a fatal error; nothing was created." + suffix),
+            3 => (OperationErrorKind.Corrupt, "WinRAR reported a checksum error; nothing was created." + suffix),
+            4 => (OperationErrorKind.AccessDenied, "WinRAR could not write to a locked file; nothing was created." + suffix),
+            5 => (OperationErrorKind.InsufficientSpace, "WinRAR could not write (disk full or access denied); nothing was created." + suffix),
+            6 => (OperationErrorKind.AccessDenied, "WinRAR could not open a source file (in use or access denied); nothing was created." + suffix),
+            7 => (OperationErrorKind.Unknown, "WinRAR rejected the parameters; this version may not be compatible." + suffix),
+            8 => (OperationErrorKind.InsufficientSpace, "WinRAR ran out of memory; nothing was created." + suffix),
+            9 => (OperationErrorKind.AccessDenied, "WinRAR could not create the file in the destination folder; nothing was created." + suffix),
+            10 => (OperationErrorKind.Unknown, "WinRAR could not find the items to compress; nothing was created." + suffix),
+            255 => (OperationErrorKind.Cancelled, "WinRAR was interrupted; nothing was created."),
+            _ => (OperationErrorKind.Unknown, $"WinRAR exited with code {exitCode}; nothing was created." + suffix),
         };
     }
 

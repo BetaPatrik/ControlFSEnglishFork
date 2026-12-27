@@ -8,29 +8,29 @@ public sealed partial class AppController
     internal void CycleTheme()
     {
         UpdateSettings(s => s with { Theme = (ThemeMode)(((int)s.Theme + 1) % Enum.GetValues<ThemeMode>().Length) });
-        StatusMessage = $"Tema {ThemeName(Settings.Theme)}.";
+        StatusMessage = $"Theme: {ThemeName(Settings.Theme)}.";
     }
 
     internal void CycleAccent()
     {
         UpdateSettings(s => s with { Accent = (AccentColor)(((int)s.Accent + 1) % ThemePalettes.All.Count) });
-        StatusMessage = $"Cor de destaque: {AccentName(Settings.Accent)}.";
+        StatusMessage = $"Accent color: {AccentName(Settings.Accent)}.";
     }
 
     internal static string ThemeName(ThemeMode mode) => mode switch
     {
-        ThemeMode.Dark => "escuro",
-        ThemeMode.Light => "claro",
-        _ => "automático (Windows)",
+        ThemeMode.Dark => "dark",
+        ThemeMode.Light => "light",
+        _ => "automatic (Windows)",
     };
 
     internal static string AccentName(AccentColor accent) => accent switch
     {
-        AccentColor.Blue => "azul",
-        AccentColor.Green => "verde",
-        AccentColor.Amber => "âmbar",
+        AccentColor.Blue => "blue",
+        AccentColor.Green => "green",
+        AccentColor.Amber => "amber",
         AccentColor.Magenta => "magenta",
-        AccentColor.Orange => "laranja",
-        _ => "ciano",
+        AccentColor.Orange => "orange",
+        _ => "cyan",
     };
 }

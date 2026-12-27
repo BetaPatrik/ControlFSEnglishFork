@@ -214,7 +214,7 @@ internal sealed class TitleBarView
         var on = _live ? _fullScreen : _app.WindowFullScreen;
         _glyph.Text = ActionIcons.Glyph(on ? ActionIcon.ExitFullScreen : ActionIcon.FullScreen);
         _glyph.Foreground = _active ? Theme.Text : Theme.TextMuted;
-        var name = on ? "Sair da tela cheia (F11)" : "Tela cheia (F11)";
+        var name = on ? "Exit full screen (F11)" : "Full screen (F11)";
         AutomationProperties.SetName(_fullScreenButton, name);
         ToolTipService.SetToolTip(_fullScreenButton, name);
     }

@@ -102,9 +102,9 @@ internal sealed class PaneView
         _rowContext = rowContext;
         _specialFolders = specialFolders;
         var name = _app.PaneName(pane);
-        _title.Text = $"{name.ToUpperInvariant()} · L3 ou Tab para ativar";
-        _path.Text = pane.Location?.DisplayPath ?? "Início";
-        AutomationProperties.SetName(_root, $"{name} (inativo): {_path.Text}");
+        _title.Text = $"{name.ToUpperInvariant()} · L3 or Tab to activate";
+        _path.Text = pane.Location?.DisplayPath ?? "Home";
+        AutomationProperties.SetName(_root, $"{name} (inactive): {_path.Text}");
         var items = pane.IsLoading || pane.Location is null ? [] : pane.List.Items;
         var selection = pane.List.SelectedIds.ToHashSet();
         if (!ReferenceEquals(template, _shownTemplate))

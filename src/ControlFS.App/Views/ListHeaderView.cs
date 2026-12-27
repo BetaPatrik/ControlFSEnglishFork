@@ -57,8 +57,8 @@ internal sealed class ListHeaderView
             label.Foreground = arrow.Foreground = sorted ? Theme.Text : Theme.TextMuted;
             label.FontWeight = sorted ? FontWeights.SemiBold : FontWeights.Normal;
             AutomationProperties.SetName(cell, sorted
-                ? $"{label.Text}, ordenado em ordem {(header.Sort!.Descending ? "decrescente" : "crescente")}"
-                : header.Sort is null ? label.Text : $"Ordenar por {label.Text.ToLowerInvariant()}");
+                ? $"{label.Text}, sorted {(header.Sort!.Descending ? "descending" : "ascending")}"
+                : header.Sort is null ? label.Text : $"Sort by {label.Text.ToLowerInvariant()}");
         }
         if (_check is not null && _checkInner is not null && _checkCell is not null)
         {
@@ -66,7 +66,7 @@ internal sealed class ListHeaderView
             _checkCell.Visibility = header.CanMark ? Visibility.Visible : Visibility.Collapsed;
             _checkInner.Text = header.Marks switch { MarkAllState.All => Checked, MarkAllState.Some => Partial, _ => string.Empty };
             _check.Foreground = _checkInner.Foreground = header.Marks == MarkAllState.None ? Theme.TextMuted : Theme.Selected;
-            AutomationProperties.SetName(_checkCell, header.Marks == MarkAllState.All ? "Limpar marcação" : "Marcar todos");
+            AutomationProperties.SetName(_checkCell, header.Marks == MarkAllState.All ? "Clear selection" : "Select all");
         }
     }
 
@@ -115,10 +115,10 @@ internal sealed class ListHeaderView
             Grid.SetColumn(_checkCell, mark);
             _grid.Children.Add(_checkCell);
         }
-        Title(SortField.Name, "Nome", name, fontSize);
-        if (type >= 0) Title(SortField.Type, "Tipo", type, fontSize);
-        Title(SortField.Size, "Tamanho", size, fontSize);
-        Title(SortField.Modified, "Modificado em", date, fontSize);
+        Title(SortField.Name, "Name", name, fontSize);
+        if (type >= 0) Title(SortField.Type, "Type", type, fontSize);
+        Title(SortField.Size, "Size", size, fontSize);
+        Title(SortField.Modified, "Date modified", date, fontSize);
     }
 
     private void Title(SortField field, string text, int column, double fontSize)

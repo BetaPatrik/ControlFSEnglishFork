@@ -70,7 +70,7 @@ public sealed class PhoneLinkServer : IPhoneLink
 
         var addresses = _addresses();
         if (addresses.Count == 0)
-            throw new PhoneLinkException("Nenhuma rede local encontrada. Conecte o PC ao mesmo Wi-Fi ou roteador do celular.");
+            throw new PhoneLinkException("No local network found. Connect this PC to the same Wi-Fi or router as your phone.");
         var index = ((addressIndex % addresses.Count) + addresses.Count) % addresses.Count;
         var address = addresses[index];
         var listener = Listen(address, out var port);
@@ -107,7 +107,7 @@ public sealed class PhoneLinkServer : IPhoneLink
             catch (SocketException ex)
             {
                 listener.Dispose();
-                throw new PhoneLinkException($"Não foi possível abrir a conexão local ({ex.SocketErrorCode}). Verifique o Firewall do Windows e tente de novo.", ex);
+                throw new PhoneLinkException($"Could not open the local connection ({ex.SocketErrorCode}). Check Windows Firewall and try again.", ex);
             }
         }
     }
@@ -351,7 +351,7 @@ public sealed class PhoneLinkServer : IPhoneLink
         return LanAddresses.IsPrivate(peer) || (IPAddress.IsLoopback(peer) && IPAddress.IsLoopback(((IPEndPoint)active.Listener.LocalEndpoint).Address));
     }
 
-    private const string GoneText = "Este QR Code não vale mais. Gere outro no ControlFS (Menu → Conectar celular).";
+    private const string GoneText = "This QR Code is no longer valid. Generate a new one in ControlFS (Menu → Connect phone).";
 
     private async Task RunChannelAsync(ActiveSession active, NetworkStream stream, HttpRequestHead head, IPAddress peer)
     {
@@ -370,7 +370,7 @@ public sealed class PhoneLinkServer : IPhoneLink
         if (!active.Session.TryBeginHandshake(Now))
         {
             Attempt(active, PhoneAttemptStage.Refused, "channel-busy-or-expired", peer);
-            await RespondAsync(stream, "409 Conflict", active.Cancellation, "Outro celular já usou este QR Code, ou ele expirou.").ConfigureAwait(false);
+            await RespondAsync(stream, "409 Conflict", active.Cancellation, "Another phone has already used this QR Code, or it has expired.").ConfigureAwait(false);
             return;
         }
 

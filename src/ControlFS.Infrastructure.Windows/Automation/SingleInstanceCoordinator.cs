@@ -56,12 +56,12 @@ public static class SingleInstanceCoordinator
             // Instância já rodando: avisa a instância existente.
             if (action == AppProtocol.StopAction)
             {
-                log?.Invoke("Avisando instância em execução para fechar (Close)");
+                log?.Invoke("Notifying running instance to close (Close)");
                 Signal(CloseSignalName, log);
             }
             else
             {
-                log?.Invoke("Avisando instância em execução para exibir (Show)");
+                log?.Invoke("Notifying running instance to show (Show)");
                 Signal(ShowSignalName, log);
             }
 
@@ -74,7 +74,7 @@ public static class SingleInstanceCoordinator
         if (action == AppProtocol.StopAction)
         {
             // Pedido de parada quando nada está aberto: não abre a interface.
-            log?.Invoke("Comando de parada recebido (--stop ou controlfs://stop), mas nenhuma instância estava aberta.");
+            log?.Invoke("Stop command received (--stop or controlfs://stop), but no instance was running.");
             instanceMutex?.Dispose();
             instanceMutex = null;
             return true;
@@ -98,12 +98,12 @@ public static class SingleInstanceCoordinator
             }
             else
             {
-                log?.Invoke($"Sinal '{signalName}' não encontrado ao tentar avisar instância existente.");
+                log?.Invoke($"Signal '{signalName}' not found when trying to notify existing instance.");
             }
         }
         catch (Exception ex)
         {
-            log?.Invoke($"Erro ao enviar sinal '{signalName}': {ex.Message}");
+            log?.Invoke($"Error sending signal '{signalName}': {ex.Message}");
         }
     }
 }

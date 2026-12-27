@@ -67,7 +67,7 @@ public static partial class ProcessEfficiency
         var info = GC.GetGCMemoryInfo();
         const double Mb = 1024.0 * 1024.0;
         return string.Create(System.Globalization.CultureInfo.InvariantCulture,
-            $"heap vivo {GC.GetTotalMemory(false) / Mb:F1} MB, heap comprometido {info.TotalCommittedBytes / Mb:F1} MB, privados {process.PrivateMemorySize64 / Mb:F1} MB, conjunto de trabalho {process.WorkingSet64 / Mb:F1} MB, threads {process.Threads.Count}, módulos {process.Modules.Count}, GCs {GC.CollectionCount(0)}/{GC.CollectionCount(1)}/{GC.CollectionCount(2)}");
+            $"live heap {GC.GetTotalMemory(false) / Mb:F1} MB, committed heap {info.TotalCommittedBytes / Mb:F1} MB, private {process.PrivateMemorySize64 / Mb:F1} MB, working set {process.WorkingSet64 / Mb:F1} MB, threads {process.Threads.Count}, modules {process.Modules.Count}, GCs {GC.CollectionCount(0)}/{GC.CollectionCount(1)}/{GC.CollectionCount(2)}");
     }
 
     [LibraryImport("kernel32.dll")]

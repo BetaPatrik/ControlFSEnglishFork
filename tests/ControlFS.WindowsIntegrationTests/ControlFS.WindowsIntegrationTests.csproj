@@ -25,3 +25,5 @@
     <ProjectReference Include="..\..\src\ControlFS.Infrastructure.Remote\ControlFS.Infrastructure.Remote.csproj" />
   </ItemGroup>
 </Project>
+
+

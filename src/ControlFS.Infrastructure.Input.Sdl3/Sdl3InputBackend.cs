@@ -40,7 +40,7 @@ public sealed unsafe class Sdl3InputBackend(InputSettings settings) : IInputBack
 
     public IReadOnlyList<InputDeviceInfo> Devices => _devices.Values.Select(d => d.Info).ToList();
 
-    public string BackendDescription { get; private set; } = "SDL3 (não inicializado)";
+    public string BackendDescription { get; private set; } = "SDL3 (not initialized)";
 
     public bool Initialize(IInputSink sink, out string? error)
     {
@@ -54,7 +54,7 @@ public sealed unsafe class Sdl3InputBackend(InputSettings settings) : IInputBack
         if (!SDL_Init(SDL_InitFlags.SDL_INIT_GAMEPAD))
         {
             error = SDL_GetError();
-            BackendDescription = "SDL3 indisponível";
+            BackendDescription = "SDL3 unavailable";
             return false;
         }
         _initialized = true;
@@ -239,7 +239,7 @@ public sealed unsafe class Sdl3InputBackend(InputSettings settings) : IInputBack
         var type = SDL_GetGamepadStringForType(SDL_GetGamepadType(pad)) ?? "unknown";
         var info = new InputDeviceInfo(
             SessionKey: $"sdl:{(uint)id}",
-            Name: SDL_GetGamepadName(pad) ?? "Controle",
+            Name: SDL_GetGamepadName(pad) ?? "Controller",
             StableId: StableId(id),
             VendorId: vendor,
             ProductId: SDL_GetGamepadProduct(pad),
@@ -267,7 +267,7 @@ public sealed unsafe class Sdl3InputBackend(InputSettings settings) : IInputBack
             ProductId: SDL_GetJoystickProduct(joy),
             IsGamepad: false,
             IsVirtual: SDL_IsJoystickVirtual(id),
-            TypeName: "joystick sem perfil",
+            TypeName: "unmapped joystick",
             Path: SDL_GetJoystickPath(joy));
         _devices[id] = new SdlDevice(info, null, joy, settings);
         _sink?.OnDeviceAdded(info);

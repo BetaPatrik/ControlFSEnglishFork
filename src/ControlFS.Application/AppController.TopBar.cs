@@ -20,8 +20,8 @@ public sealed partial class AppController
 
     private static readonly Breadcrumb[] HomeTrail =
     [
-        new("Locais", BreadcrumbKind.Root, null, null),
-        new("Início", BreadcrumbKind.Folder, null, null, IsCurrent: true),
+        new("Places", BreadcrumbKind.Root, null, null),
+        new("Home", BreadcrumbKind.Folder, null, null, IsCurrent: true),
     ];
 
     /// <summary>Região com o foco na tela atual: conteúdo, caminho, acesso rápido ou abas.</summary>
@@ -53,15 +53,15 @@ public sealed partial class AppController
 
     private List<QuickAccessItem> BuildQuickAccess()
     {
-        var items = new List<QuickAccessItem> { new("Favoritos", QuickAccessKind.Favorites), new("Recentes", QuickAccessKind.Recents) };
+        var items = new List<QuickAccessItem> { new("Favorites", QuickAccessKind.Favorites), new("Recents", QuickAccessKind.Recents) };
         foreach (var place in Places)
         {
             if (place is not { Kind: EntryKind.KnownFolder, FullPath: { } path } || IsFavoriteEntry(place) || IsRecentPlace(place) || place.Id == RecycleBinLocation.PlaceId) continue;
             items.Add(new QuickAccessItem(place.Name, QuickAccessKind.Folder, path) { Place = place });
         }
-        items.Add(new QuickAccessItem("Meu computador", QuickAccessKind.ThisPc));
+        items.Add(new QuickAccessItem("This PC", QuickAccessKind.ThisPc));
         if (_recycleBin is not null)
-            items.Add(new QuickAccessItem("Lixeira", QuickAccessKind.RecycleBin) { Place = Places.FirstOrDefault(p => p.Id == RecycleBinLocation.PlaceId) });
+            items.Add(new QuickAccessItem("Recycle Bin", QuickAccessKind.RecycleBin) { Place = Places.FirstOrDefault(p => p.Id == RecycleBinLocation.PlaceId) });
         return items;
     }
 
@@ -79,10 +79,10 @@ public sealed partial class AppController
     private IReadOnlyList<Breadcrumb> Trail(PaneState pane)
     {
         var path = BreadcrumbTrail.Collapse(BuildBreadcrumbs(pane));
-        var root = new Breadcrumb(pane.Location is PhysicalLocation or ArchiveLocation ? "Meu computador" : "Locais", BreadcrumbKind.Root, null, null);
-        if (pane.Location is ThisPcLocation) return [root, new Breadcrumb("Meu computador", BreadcrumbKind.Folder, null, null, IsCurrent: true)];
+        var root = new Breadcrumb(pane.Location is PhysicalLocation or ArchiveLocation ? "This PC" : "Places", BreadcrumbKind.Root, null, null);
+        if (pane.Location is ThisPcLocation) return [root, new Breadcrumb("This PC", BreadcrumbKind.Folder, null, null, IsCurrent: true)];
         if (path.Count > 0) return [root, .. path];
-        var current = pane.Location is null ? "Carregando…" : TabTitle(pane);
+        var current = pane.Location is null ? "Loading…" : TabTitle(pane);
         return [root, new Breadcrumb(current, BreadcrumbKind.Folder, null, null, IsCurrent: true)];
     }
 
@@ -221,7 +221,7 @@ public sealed partial class AppController
             ShowPickerPlaces();
             return;
         }
-        if (root.Label == "Meu computador") ShowThisPc();
+        if (root.Label == "This PC") ShowThisPc();
         else GoHome();
     }
 
@@ -235,9 +235,9 @@ public sealed partial class AppController
             case QuickAccessKind.Recents:
                 if (Settings.RememberRecents) ShowRecents();
                 else
-                    PushModal(new MenuModal("Recentes",
+                    PushModal(new MenuModal("Recents",
                     [
-                        new MenuItem("Lembrar pastas e arquivos abertos", ToggleRememberRecents, Detail: "Só neste computador. Também em Menu → Configurações → Recentes.", Icon: ActionIcon.Recent),
+                        new MenuItem("Remember opened folders and files", ToggleRememberRecents, Detail: "Only on this computer. Also in Menu → Settings → Recents.", Icon: ActionIcon.Recent),
                     ]) { Icon = ActionIcon.Recent });
                 break;
             case QuickAccessKind.Folder when item.Path is { } path:
@@ -276,10 +276,10 @@ public sealed partial class AppController
     private void ShowFavoritesMenu()
     {
         var items = Settings.Favorites.Select(path => new MenuItem(FavoriteName(path), () => OpenFromTopBar(new PhysicalLocation(path)),
-            SafeDirectoryExists(path) ? null : "A pasta não existe ou não está acessível agora.", path, Icon: ActionIcon.Folder)).ToList();
+            SafeDirectoryExists(path) ? null : "The folder does not exist or is not accessible right now.", path, Icon: ActionIcon.Folder)).ToList();
         if (items.Count == 0)
-            items.Add(new MenuItem("Nenhum favorito ainda", null, "Adicione uma pasta pelo botão de ações (Norte) → Adicionar aos favoritos.", Icon: ActionIcon.Favorite));
-        PushModal(new MenuModal("Favoritos", items) { Icon = ActionIcon.Favorite });
+            items.Add(new MenuItem("No favorites yet", null, "Add a folder from the actions button (North) → Add to favorites.", Icon: ActionIcon.Favorite));
+        PushModal(new MenuModal("Favorites", items) { Icon = ActionIcon.Favorite });
     }
 
     /// <summary>Mouse/toque num atalho: mesmo efeito de focar e confirmar.</summary>
@@ -302,26 +302,26 @@ public sealed partial class AppController
         if (target.Region == PaneRegion.QuickAccess)
         {
             var item = QuickAccess[target.Index];
-            hints.Add(new(InputAction.Confirm, "Abrir"));
+            hints.Add(new(InputAction.Confirm, "Open"));
         }
         else
         {
             var crumb = Breadcrumbs[target.Index];
             hints.Add(new(InputAction.Confirm, crumb.Kind switch
             {
-                BreadcrumbKind.Collapsed => "Mostrar pastas",
-                BreadcrumbKind.Root when ActivePane.Mode == PaneMode.PickFolder => "Outros locais",
-                _ => "Ir para",
+                BreadcrumbKind.Collapsed => "Show folders",
+                BreadcrumbKind.Root when ActivePane.Mode == PaneMode.PickFolder => "Other places",
+                _ => "Go to",
             }));
-            hints.Add(new(InputAction.OpenContextMenu, "Caminho completo"));
+            hints.Add(new(InputAction.OpenContextMenu, "Full path"));
         }
         if (targets.Count > 1)
         {
-            hints.Add(new(InputAction.PreviousRegion, "Anterior"));
-            hints.Add(new(InputAction.NextRegion, "Próximo"));
+            hints.Add(new(InputAction.PreviousRegion, "Previous"));
+            hints.Add(new(InputAction.NextRegion, "Next"));
         }
-        if (CanFocusTabs) hints.Add(new(InputAction.NavigateUp, "Abas"));
-        hints.Add(new(InputAction.Back, "Voltar à lista"));
+        if (CanFocusTabs) hints.Add(new(InputAction.NavigateUp, "Tabs"));
+        hints.Add(new(InputAction.Back, "Back to list"));
     }
 
     /// <summary>Legendas de entrada na barra a partir do conteúdo (L1: caminho; R1: acesso rápido).</summary>
@@ -331,7 +331,7 @@ public sealed partial class AppController
         if (targets.Count == 0) return;
         var hasCrumbs = targets[0].Region == PaneRegion.Breadcrumbs;
         var hasQuick = targets[^1].Region == PaneRegion.QuickAccess;
-        hints.Add(new(InputAction.PreviousRegion, hasCrumbs ? "Caminho" : "Barra superior"));
-        hints.Add(new(InputAction.NextRegion, hasQuick ? "Acesso rápido" : "Barra superior"));
+        hints.Add(new(InputAction.PreviousRegion, hasCrumbs ? "Path" : "Top bar"));
+        hints.Add(new(InputAction.NextRegion, hasQuick ? "Quick access" : "Top bar"));
     }
 }

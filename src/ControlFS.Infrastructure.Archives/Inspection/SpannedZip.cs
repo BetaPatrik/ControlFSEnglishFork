@@ -29,35 +29,35 @@ internal static class SpannedZip
 
         var last = File.ReadAllBytes(disks[^1]) is { Length: <= 64 * 1024 * 1024 } bytes
             ? bytes
-            : throw Unsupported("o último volume é grande demais para conter só o diretório central.");
-        var end = FindEnd(last) ?? throw Unsupported("registro final não encontrado.");
+            : throw Unsupported("the last volume is too large to contain only the central directory.");
+        var end = FindEnd(last) ?? throw Unsupported("end record not found.");
         var diskCount = BinaryPrimitives.ReadUInt16LittleEndian(last.AsSpan(end + 4)) + 1;
         var centralDisk = BinaryPrimitives.ReadUInt16LittleEndian(last.AsSpan(end + 6));
         var totalEntries = BinaryPrimitives.ReadUInt16LittleEndian(last.AsSpan(end + 10));
         var centralSize = BinaryPrimitives.ReadUInt32LittleEndian(last.AsSpan(end + 12));
         var centralOffset = BinaryPrimitives.ReadUInt32LittleEndian(last.AsSpan(end + 16));
-        if (diskCount != disks.Count) throw Unsupported($"o registro final fala em {diskCount} volumes e há {disks.Count}.");
+        if (diskCount != disks.Count) throw Unsupported($"the end record specifies {diskCount} volumes, but {disks.Count} were found.");
         if (centralDisk != disks.Count - 1 || centralOffset + (long)centralSize > end || totalEntries == ushort.MaxValue || centralOffset == uint.MaxValue)
-            throw Unsupported("diretório central fora do último volume ou ZIP64.");
+            throw Unsupported("central directory outside the last volume or ZIP64.");
 
         // Diretório central reescrito: disco 0 e deslocamentos absolutos na sequência.
         var central = last.AsSpan((int)centralOffset, (int)centralSize).ToArray();
         for (var p = 0; p < central.Length;)
         {
             if (p + 46 > central.Length || BinaryPrimitives.ReadUInt32LittleEndian(central.AsSpan(p)) != CentralSignature)
-                throw Unsupported("diretório central inválido.");
+                throw Unsupported("invalid central directory.");
             var disk = BinaryPrimitives.ReadUInt16LittleEndian(central.AsSpan(p + 34));
             var offset = BinaryPrimitives.ReadUInt32LittleEndian(central.AsSpan(p + 42));
-            if (disk >= disks.Count || offset == uint.MaxValue) throw Unsupported("entrada em volume inexistente ou ZIP64.");
+            if (disk >= disks.Count || offset == uint.MaxValue) throw Unsupported("entry in non-existent volume or ZIP64.");
             var absolute = starts[disk] + offset;
-            if (absolute > uint.MaxValue) throw Unsupported("conjunto maior que 4 GiB (exigiria ZIP64).");
+            if (absolute > uint.MaxValue) throw Unsupported("archive set larger than 4 GiB (would require ZIP64).");
             BinaryPrimitives.WriteUInt16LittleEndian(central.AsSpan(p + 34), 0);
             BinaryPrimitives.WriteUInt32LittleEndian(central.AsSpan(p + 42), (uint)absolute);
             p += 46 + BinaryPrimitives.ReadUInt16LittleEndian(central.AsSpan(p + 28)) + BinaryPrimitives.ReadUInt16LittleEndian(central.AsSpan(p + 30))
                 + BinaryPrimitives.ReadUInt16LittleEndian(central.AsSpan(p + 32));
         }
         var newCentralOffset = starts[^1] + centralOffset;
-        if (newCentralOffset > uint.MaxValue) throw Unsupported("conjunto maior que 4 GiB (exigiria ZIP64).");
+        if (newCentralOffset > uint.MaxValue) throw Unsupported("archive set larger than 4 GiB (would require ZIP64).");
         var tail = new byte[central.Length + 22];
         central.CopyTo(tail, 0);
         var e = tail.AsSpan(central.Length);
@@ -82,7 +82,7 @@ internal static class SpannedZip
     }
 
     private static ArchiveAccessException Unsupported(string detail) =>
-        new(OperationErrorKind.UnsupportedFormat, $"ZIP dividido em volumes não suportado: {detail}");
+        new(OperationErrorKind.UnsupportedFormat, $"Split ZIP volumes not supported: {detail}");
 
     private sealed record Segment(string? Path, ReadOnlyMemory<byte>? Memory, long Length);
 
@@ -129,7 +129,7 @@ internal static class SpannedZip
                     }
                     _open!.Position = within;
                     read = _open.Read(buffer[..wanted]);
-                    if (read == 0) throw new EndOfStreamException("Um volume ficou menor durante a leitura.");
+                    if (read == 0) throw new EndOfStreamException("A volume shrank while reading.");
                 }
                 _position += read;
                 total += read;

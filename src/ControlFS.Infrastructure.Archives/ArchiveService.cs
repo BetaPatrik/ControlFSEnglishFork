@@ -70,8 +70,8 @@ public sealed class ArchiveService : IArchiveService
     private IArchiveEngine EngineFor(ArchiveFormat format) =>
         _engines.FirstOrDefault(e => e.Supports(format))
         ?? throw new ArchiveAccessException(OperationErrorKind.UnsupportedFormat, format == ArchiveFormat.Unknown
-            ? "Formato não reconhecido pelo conteúdo."
-            : $"Formato {format} reconhecido, mas ainda não suportado nesta versão.");
+            ? "Format not recognized from its contents."
+            : $"Format {format} recognized, but not yet supported in this version.");
 
     public Task<OperationResult> CompressAsync(CompressionRequest request, IProgress<OperationProgress>? progress, CancellationToken cancellationToken) =>
         ArchiveCreator.CreateAsync(request, progress, cancellationToken, _journal, request.Format == CompressionFormat.Rar ? _rarLocator() : null);

@@ -44,7 +44,7 @@ public sealed class ArchiveTree
             ChildrenOf(parent).Add(new FileEntry(IdPrefix + path, components[^1], EntryKind.ArchiveFile, entry.Size, entry.Modified,
                 IsEncrypted: entry.IsEncrypted,
                 Detail: CompressionDetail(entry.Size, entry.CompressedSize),
-                BlockedReason: entry.IsLinkOrSpecial ? "Link ou tipo especial: não será extraído." : null));
+                BlockedReason: entry.IsLinkOrSpecial ? "Link or special entry: will not be extracted." : null));
         }
     }
 
@@ -65,11 +65,11 @@ public sealed class ArchiveTree
     {
         get
         {
-            var parts = new List<string> { ArchiveFormats.DisplayName(Info.Format), FileCount == 1 ? "1 arquivo" : $"{FileCount} arquivos" };
-            parts.Add(Info.DeclaredTotalSize is long total ? AppController.FormatBytes(total) : "tamanho desconhecido");
-            if (EncryptedCount > 0) parts.Add($"{EncryptedCount} com senha");
+            var parts = new List<string> { ArchiveFormats.DisplayName(Info.Format), FileCount == 1 ? "1 file" : $"{FileCount} files" };
+            parts.Add(Info.DeclaredTotalSize is long total ? AppController.FormatBytes(total) : "unknown size");
+            if (EncryptedCount > 0) parts.Add($"{EncryptedCount} encrypted");
             var blocked = BlockedCount + LinkCount;
-            if (blocked > 0) parts.Add(blocked == 1 ? "1 bloqueada" : $"{blocked} bloqueadas");
+            if (blocked > 0) parts.Add(blocked == 1 ? "1 blocked" : $"{blocked} blocked");
             return string.Join(" · ", parts);
         }
     }
@@ -78,7 +78,7 @@ public sealed class ArchiveTree
     internal static string? CompressionDetail(long? size, long? compressed)
     {
         if (compressed is not long c) return null;
-        var text = "compactado: " + AppController.FormatBytes(c);
+        var text = "compressed: " + AppController.FormatBytes(c);
         return size is long s && s > 0 ? $"{text} ({Math.Round(100.0 * c / s):0}%)" : text;
     }
 

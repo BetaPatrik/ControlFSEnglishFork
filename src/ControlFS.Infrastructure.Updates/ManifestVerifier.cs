@@ -20,7 +20,7 @@ public static class ManifestVerifier
     public static UpdateManifest Verify(ReadOnlySpan<byte> manifest, ReadOnlySpan<byte> signatureFile, UpdateTrust trust)
     {
         if (!IsSignedByTrustedKey(manifest, signatureFile, trust))
-            throw new UpdateException("Assinatura do manifesto inválida: a atualização foi recusada.");
+            throw new UpdateException("Invalid manifest signature: update rejected.");
         return Parse(manifest, trust);
     }
 
@@ -32,14 +32,14 @@ public static class ManifestVerifier
     public static bool IsSignedByTrustedKey(ReadOnlySpan<byte> manifest, ReadOnlySpan<byte> signatureFile, UpdateTrust trust)
     {
         if (manifest.Length == 0 || manifest.Length > MaxManifestBytes || signatureFile.Length > MaxSignatureBytes)
-            throw new UpdateException("Manifesto de atualização com tamanho inválido.");
+            throw new UpdateException("Update manifest has an invalid size.");
         if (trust.PublicKeysPem.Count is 0 or > UpdateTrust.MaxTrustedKeys)
-            throw new UpdateException("Configuração de chaves de atualização inválida.");
+            throw new UpdateException("Invalid update key configuration.");
 
         byte[] signature;
         try { signature = Convert.FromBase64String(Encoding.ASCII.GetString(signatureFile).Trim()); }
-        catch (FormatException ex) { throw new UpdateException("Assinatura do manifesto em formato inválido.", ex); }
-        if (signature.Length != 64) throw new UpdateException("Assinatura do manifesto em formato inválido.");
+        catch (FormatException ex) { throw new UpdateException("Manifest signature is in an invalid format.", ex); }
+        if (signature.Length != 64) throw new UpdateException("Manifest signature is in an invalid format.");
 
         foreach (var pem in trust.PublicKeysPem)
         {
@@ -64,21 +64,21 @@ public static class ManifestVerifier
         {
             using var doc = JsonDocument.Parse(manifest.ToArray(), new JsonDocumentOptions { MaxDepth = 8 });
             var root = doc.RootElement;
-            if (root.GetProperty("schema").GetInt32() != 1) throw new UpdateException("Versão de manifesto não suportada.");
-            if (root.GetProperty("product").GetString() != "ControlFS") throw new UpdateException("Manifesto de outro produto.");
+            if (root.GetProperty("schema").GetInt32() != 1) throw new UpdateException("Unsupported manifest version.");
+            if (root.GetProperty("product").GetString() != "ControlFS") throw new UpdateException("Manifest is for a different product.");
             var repository = root.GetProperty("repository").GetString();
-            if (!string.Equals(repository, trust.Repository, StringComparison.Ordinal)) throw new UpdateException("Manifesto de outro repositório.");
-            if (!ReleaseVersion.TryParse(root.GetProperty("version").GetString(), out var version)) throw new UpdateException("Versão inválida no manifesto.");
+            if (!string.Equals(repository, trust.Repository, StringComparison.Ordinal)) throw new UpdateException("Manifest is for a different repository.");
+            if (!ReleaseVersion.TryParse(root.GetProperty("version").GetString(), out var version)) throw new UpdateException("Invalid version in manifest.");
             DateTimeOffset? releasedAt = root.TryGetProperty("releasedAt", out var r) && r.TryGetDateTimeOffset(out var at) ? at : null;
             var installer = Asset(root.GetProperty("installer"));
-            if (installer.Name != UpdateTrust.InstallerAssetName) throw new UpdateException("Nome de instalador inesperado no manifesto.");
+            if (installer.Name != UpdateTrust.InstallerAssetName) throw new UpdateException("Unexpected installer name in manifest.");
             var portable = root.TryGetProperty("portable", out var p) ? Asset(p) : null;
             return new UpdateManifest(version, repository!, releasedAt, installer, portable,
                 $"https://github.com/{trust.Repository}/releases/tag/v{version}");
         }
         catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
         {
-            throw new UpdateException("Manifesto de atualização malformado.", ex);
+            throw new UpdateException("Malformed update manifest.", ex);
         }
     }
 
@@ -88,9 +88,9 @@ public static class ManifestVerifier
         var size = e.GetProperty("size").GetInt64();
         var sha = e.GetProperty("sha256").GetString() ?? string.Empty;
         if (name.Length is 0 or > 128 || name.IndexOfAny(['/', '\\', ':']) >= 0 || name.StartsWith('.'))
-            throw new UpdateException("Nome de arquivo inválido no manifesto.");
-        if (size <= 0 || size > UpdateTrust.MaxInstallerBytes) throw new UpdateException("Tamanho inválido no manifesto.");
-        if (sha.Length != 64 || !sha.All(c => char.IsAsciiDigit(c) || c is >= 'a' and <= 'f')) throw new UpdateException("SHA-256 inválido no manifesto.");
+            throw new UpdateException("Invalid file name in manifest.");
+        if (size <= 0 || size > UpdateTrust.MaxInstallerBytes) throw new UpdateException("Invalid size in manifest.");
+        if (sha.Length != 64 || !sha.All(c => char.IsAsciiDigit(c) || c is >= 'a' and <= 'f')) throw new UpdateException("Invalid SHA-256 in manifest.");
         return new ReleaseAsset(name, size, sha);
     }
 }

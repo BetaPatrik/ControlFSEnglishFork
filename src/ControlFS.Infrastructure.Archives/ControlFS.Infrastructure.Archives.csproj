@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net10.0-windows</TargetFramework>
     <RootNamespace>ControlFS.Infrastructure.Archives</RootNamespace>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks> <!-- exigido pelo gerador de LibraryImport (WinVerifyTrust) -->
   </PropertyGroup>
@@ -14,3 +14,5 @@
     <InternalsVisibleTo Include="ControlFS.UnitTests" />
   </ItemGroup>
 </Project>
+
+

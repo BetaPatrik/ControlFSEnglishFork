@@ -108,32 +108,32 @@ public sealed record SearchFilter(SearchTypeFilter Types = SearchTypeFilter.None
 
     public static string TypeName(SearchTypeFilter type) => type switch
     {
-        SearchTypeFilter.Folders => "Pastas",
-        SearchTypeFilter.Images => "Imagens",
-        SearchTypeFilter.Videos => "Vídeos",
-        SearchTypeFilter.Audio => "Músicas e áudio",
-        SearchTypeFilter.Documents => "Documentos",
-        SearchTypeFilter.Archives => "Compactados",
-        SearchTypeFilter.Executables => "Executáveis",
+        SearchTypeFilter.Folders => "Folders",
+        SearchTypeFilter.Images => "Images",
+        SearchTypeFilter.Videos => "Videos",
+        SearchTypeFilter.Audio => "Music and audio",
+        SearchTypeFilter.Documents => "Documents",
+        SearchTypeFilter.Archives => "Archives",
+        SearchTypeFilter.Executables => "Executables",
         _ => type.ToString(),
     };
 
     public static string SizeName(SearchSizeFilter size) => size switch
     {
-        SearchSizeFilter.Under1MB => "menos de 1 MB",
-        SearchSizeFilter.From1To100MB => "1 MB a 100 MB",
-        SearchSizeFilter.From100MBTo1GB => "100 MB a 1 GB",
-        SearchSizeFilter.Over1GB => "mais de 1 GB",
-        _ => "qualquer",
+        SearchSizeFilter.Under1MB => "under 1 MB",
+        SearchSizeFilter.From1To100MB => "1 MB to 100 MB",
+        SearchSizeFilter.From100MBTo1GB => "100 MB to 1 GB",
+        SearchSizeFilter.Over1GB => "over 1 GB",
+        _ => "any",
     };
 
     public static string DateName(SearchDateFilter date) => date switch
     {
-        SearchDateFilter.Today => "hoje",
-        SearchDateFilter.Last7Days => "últimos 7 dias",
-        SearchDateFilter.Last30Days => "últimos 30 dias",
-        SearchDateFilter.LastYear => "último ano",
-        _ => "qualquer",
+        SearchDateFilter.Today => "today",
+        SearchDateFilter.Last7Days => "last 7 days",
+        SearchDateFilter.Last30Days => "last 30 days",
+        SearchDateFilter.LastYear => "last year",
+        _ => "any",
     };
 
     /// <summary>Resumo curto para o rodapé ("Imagens, Vídeos · mais de 1 GB").</summary>
@@ -143,7 +143,7 @@ public sealed record SearchFilter(SearchTypeFilter Types = SearchTypeFilter.None
         var types = AllTypes.Where(t => (Types & t) != 0).Select(TypeName).ToList();
         if (types.Count > 0) parts.Add(string.Join(", ", types));
         if (Size != SearchSizeFilter.Any) parts.Add(SizeName(Size));
-        if (Date != SearchDateFilter.Any) parts.Add("modificado " + DateName(Date));
+        if (Date != SearchDateFilter.Any) parts.Add("modified " + DateName(Date));
         return string.Join(" · ", parts);
     }
 }

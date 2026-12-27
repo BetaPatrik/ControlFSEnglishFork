@@ -40,7 +40,7 @@ public sealed class WicImageDecoder : IImageDecoder
         }
         catch (Exception ex) when (ex is COMException or ArgumentException or InvalidOperationException or NotSupportedException)
         {
-            throw new PreviewException("O Windows não conseguiu decodificar esta imagem (arquivo danificado ou formato sem suporte neste PC).", ex);
+            throw new PreviewException("Windows could not decode this image (corrupted file or unsupported format on this PC).", ex);
         }
     }
 

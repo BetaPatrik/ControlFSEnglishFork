@@ -19,7 +19,7 @@ public sealed partial class AppController
         var extension = isFile ? Path.GetExtension(entry.Name) : string.Empty;
         var caret = isFile && extension.Length > 0 && extension.Length < entry.Name.Length ? entry.Name.Length - extension.Length : entry.Name.Length;
         // O nome sem a extensão já vem selecionado: digitar substitui só ele (example-file.zip → novo.zip).
-        var keyboard = new VirtualKeyboard(TextFieldKind.FileName, $"Renomear “{entry.Name}”", entry.Name, initialCaret: caret, initialSelection: (0, caret));
+        var keyboard = new VirtualKeyboard(TextFieldKind.FileName, $"Rename “{entry.Name}”", entry.Name, initialCaret: caret, initialSelection: (0, caret));
         KeyboardModal? modal = null;
         modal = new KeyboardModal(keyboard, async k =>
         {
@@ -50,7 +50,7 @@ public sealed partial class AppController
             RecordRename(path, renamed);
             RegisterRenameUndo(path, renamed.FullPath ?? Path.Join(Path.GetDirectoryName(path), renamed.Name), redo: false);
             await NavigateAsync(pane, here, pushHistory: false, focusId: renamed.Id);
-            StatusMessage = $"Renomeado para \"{renamed.Name}\".";
+            StatusMessage = $"Renamed to \"{renamed.Name}\".";
         }
         catch (FileOperationException ex)
         {
@@ -61,17 +61,17 @@ public sealed partial class AppController
 
     private void ConfirmExtensionChange(string from, string to, Action confirmed)
     {
-        var dialog = new DialogModal("Alterar a extensão do arquivo?",
+        var dialog = new DialogModal("Change file extension?",
         [
-            ("De", from.Length > 0 ? from : "(sem extensão)"),
-            ("Para", to.Length > 0 ? to : "(sem extensão)"),
+            ("From", from.Length > 0 ? from : "(no extension)"),
+            ("To", to.Length > 0 ? to : "(no extension)"),
         ], sensitive: true)
         {
-            Message = "O Windows usa a extensão para escolher o programa que abre o arquivo; ele pode deixar de abrir corretamente.",
+            Message = "Windows uses the extension to choose which program opens the file; it may stop opening properly.",
         };
-        var cancel = new DialogOption("Cancelar", DialogOptionKind.Safe, () => CloseModal(dialog), icon: ActionIcon.Cancel);
+        var cancel = new DialogOption("Cancel", DialogOptionKind.Safe, () => CloseModal(dialog), icon: ActionIcon.Cancel);
         dialog.Options.Add(cancel);
-        dialog.Options.Add(new DialogOption("Alterar extensão", DialogOptionKind.Danger, () =>
+        dialog.Options.Add(new DialogOption("Change extension", DialogOptionKind.Danger, () =>
         {
             CloseModal(dialog);
             confirmed();

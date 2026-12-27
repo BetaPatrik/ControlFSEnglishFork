@@ -21,7 +21,7 @@ public sealed partial class AppController
     {
         if (!CanOfferEdit(modal))
         {
-            if (modal.Document is { IsTruncated: true }) StatusMessage = "Só dá para editar arquivos que cabem inteiros na visualização.";
+            if (modal.Document is { IsTruncated: true }) StatusMessage = "Only files that fit completely in the viewer can be edited.";
             return;
         }
         modal.IsOpeningEditor = true;
@@ -36,7 +36,7 @@ public sealed partial class AppController
             {
                 var info = new FileInfo(path);
                 if (info.Attributes.HasFlag(FileAttributes.ReadOnly))
-                    throw new PreviewException("O arquivo é somente leitura: tire o atributo no Windows para editar.");
+                    throw new PreviewException("This file is read-only: remove the attribute in Windows to edit it.");
                 using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 64 * 1024);
                 var document = TextEditDocument.Load(stream);
                 return new TextEditor(document, info.Length, info.LastWriteTimeUtc);
@@ -44,7 +44,7 @@ public sealed partial class AppController
             modal.Editor = editor;
             editor.MoveCursor(modal.Top);
             modal.RevealCursor();
-            StatusMessage = "Editando: Sul edita a linha, Norte insere ou apaga, Start salva.";
+            StatusMessage = "Editing: South edits the line, North inserts or deletes, Start saves.";
         }
         catch (PreviewException ex)
         {
@@ -52,7 +52,7 @@ public sealed partial class AppController
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            StatusMessage = "Não foi possível abrir para editar: " + ErrorText(ex, "Editar texto");
+            StatusMessage = "Could not open for editing: " + ErrorText(ex, "Edit text");
         }
         modal.IsOpeningEditor = false;
         RaiseChanged();
@@ -85,11 +85,11 @@ public sealed partial class AppController
         var current = editor.Lines[editor.Cursor].Text;
         if (replace && current.Length > TextEditDocument.MaxLineLength)
         {
-            StatusMessage = $"Linha longa demais para o teclado virtual (mais de {TextEditDocument.MaxLineLength} caracteres). Use o aplicativo padrão.";
+            StatusMessage = $"Line is too long for the on-screen keyboard (more than {TextEditDocument.MaxLineLength} characters). Use the default app.";
             return;
         }
         var number = editor.Cursor + 1 + (replace ? 0 : below ? 1 : 0);
-        var keyboard = new VirtualKeyboard(TextFieldKind.Generic, replace ? $"Linha {number}" : $"Nova linha {number}", replace ? current : string.Empty,
+        var keyboard = new VirtualKeyboard(TextFieldKind.Generic, replace ? $"Line {number}" : $"New line {number}", replace ? current : string.Empty,
             maxLength: TextEditDocument.MaxLineLength);
         KeyboardModal? prompt = null;
         prompt = new KeyboardModal(keyboard, k =>
@@ -108,26 +108,26 @@ public sealed partial class AppController
     private void ShowLineMenu(TextPreviewModal modal, TextEditor editor)
     {
         var line = editor.Cursor + 1;
-        const string section = "Linha", file = "Arquivo";
+        const string section = "Line", file = "File";
         MenuItem[] items =
         [
-            new($"Editar a linha {line}", () => EditLine(modal, editor, replace: true, below: false), Icon: ActionIcon.Rename, Section: section),
-            new("Inserir linha abaixo…", () => EditLine(modal, editor, replace: false, below: true), Icon: ActionIcon.MoveDown, Section: section),
-            new("Inserir linha acima…", () => EditLine(modal, editor, replace: false, below: false), Icon: ActionIcon.MoveUp, Section: section),
-            new($"Apagar a linha {line}", () =>
+            new($"Edit line {line}", () => EditLine(modal, editor, replace: true, below: false), Icon: ActionIcon.Rename, Section: section),
+            new("Insert line below…", () => EditLine(modal, editor, replace: false, below: true), Icon: ActionIcon.MoveDown, Section: section),
+            new("Insert line above…", () => EditLine(modal, editor, replace: false, below: false), Icon: ActionIcon.MoveUp, Section: section),
+            new($"Delete line {line}", () =>
             {
                 editor.DeleteLine();
                 modal.RevealCursor();
-            }, Detail: "Dá para desfazer até salvar.", Icon: ActionIcon.Delete, Section: section),
-            new("Desfazer", () =>
+            }, Detail: "Can be undone until saved.", Icon: ActionIcon.Delete, Section: section),
+            new("Undo", () =>
             {
                 editor.Undo();
                 modal.RevealCursor();
-            }, editor.CanUndo ? null : "Nada para desfazer.", Icon: ActionIcon.Undo, Section: file),
-            new("Salvar…", () => ConfirmSaveText(modal, editor), editor.IsModified ? null : "Nenhuma alteração para salvar.", Icon: ActionIcon.Accept, Section: file),
-            new("Sair da edição", () => LeaveTextEdit(modal, editor), Icon: ActionIcon.Close, Section: file),
+            }, editor.CanUndo ? null : "Nothing to undo.", Icon: ActionIcon.Undo, Section: file),
+            new("Save…", () => ConfirmSaveText(modal, editor), editor.IsModified ? null : "No changes to save.", Icon: ActionIcon.Accept, Section: file),
+            new("Exit editing", () => LeaveTextEdit(modal, editor), Icon: ActionIcon.Close, Section: file),
         ];
-        PushModal(new MenuModal($"{modal.Entry.Name} · linha {line}", items) { Icon = ActionIcon.Text });
+        PushModal(new MenuModal($"{modal.Entry.Name} · line {line}", items) { Icon = ActionIcon.Text });
     }
 
     /// <summary>Sai da edição; com alterações, pergunta antes de descartar (o foco começa em continuar editando).</summary>
@@ -138,16 +138,16 @@ public sealed partial class AppController
             modal.Editor = null;
             return;
         }
-        var dialog = new DialogModal("Descartar as alterações?", [("Arquivo", modal.Entry.Name), ("Linhas alteradas", editor.ChangedLines().ToString(System.Globalization.CultureInfo.CurrentCulture))])
+        var dialog = new DialogModal("Discard changes?", [("File", modal.Entry.Name), ("Changed lines", editor.ChangedLines().ToString(System.Globalization.CultureInfo.CurrentCulture))])
         {
-            Message = "O arquivo no disco não foi alterado.",
+            Message = "The file on disk has not been modified.",
         };
-        var keep = new DialogOption("Continuar editando", DialogOptionKind.Safe, () => CloseModal(dialog), icon: ActionIcon.Back);
-        dialog.Options.Add(new DialogOption("Descartar", DialogOptionKind.Danger, () =>
+        var keep = new DialogOption("Keep editing", DialogOptionKind.Safe, () => CloseModal(dialog), icon: ActionIcon.Back);
+        dialog.Options.Add(new DialogOption("Discard", DialogOptionKind.Danger, () =>
         {
             CloseModal(dialog);
             modal.Editor = null;
-            StatusMessage = "Alterações descartadas.";
+            StatusMessage = "Changes discarded.";
         }, icon: ActionIcon.Erase));
         dialog.Options.Add(keep);
         dialog.BackOption = keep;
@@ -159,22 +159,22 @@ public sealed partial class AppController
     {
         if (!editor.IsModified)
         {
-            StatusMessage = "Nenhuma alteração para salvar.";
+            StatusMessage = "No changes to save.";
             return;
         }
         var path = modal.Entry.FullPath!;
-        var dialog = new DialogModal("Salvar as alterações?", [
-            ("Arquivo", modal.Entry.Name),
-            ("Linhas alteradas", editor.ChangedLines().ToString(System.Globalization.CultureInfo.CurrentCulture)),
-            ("Codificação", editor.Document.EncodingName),
-            ("Cópia do original", Path.GetFileName(AtomicFileWriter.BackupPathFor(path))),
+        var dialog = new DialogModal("Save changes?", [
+            ("File", modal.Entry.Name),
+            ("Changed lines", editor.ChangedLines().ToString(System.Globalization.CultureInfo.CurrentCulture)),
+            ("Encoding", editor.Document.EncodingName),
+            ("Backup of original", Path.GetFileName(AtomicFileWriter.BackupPathFor(path))),
         ])
         {
-            Message = "O arquivo é substituído de uma vez (nunca fica pela metade); o original fica na cópia ao lado.",
+            Message = "The file is replaced atomically (never left half-written); the original is kept in a backup alongside it.",
             Icon = ActionIcon.Text,
         };
-        var keep = new DialogOption("Continuar editando", DialogOptionKind.Safe, () => CloseModal(dialog), icon: ActionIcon.Back);
-        dialog.Options.Add(new DialogOption("Salvar", DialogOptionKind.Primary, () =>
+        var keep = new DialogOption("Keep editing", DialogOptionKind.Safe, () => CloseModal(dialog), icon: ActionIcon.Back);
+        dialog.Options.Add(new DialogOption("Save", DialogOptionKind.Primary, () =>
         {
             CloseModal(dialog);
             Track(SaveTextAsync(modal, editor, path, force: false));
@@ -200,7 +200,7 @@ public sealed partial class AppController
             outcome = await Task.Run(() =>
             {
                 var info = new FileInfo(path);
-                if (!info.Exists) throw new FileNotFoundException("O arquivo não existe mais.", path);
+                if (!info.Exists) throw new FileNotFoundException("The file no longer exists.", path);
                 if (!force && (info.Length != editor.Length || info.LastWriteTimeUtc != editor.LastWriteUtc)) return SaveOutcome.ChangedOnDisk;
                 var temp = AtomicFileWriter.TempPathFor(path);
                 using var registration = journal?.Register(temp, TemporaryKind.PartialFile);
@@ -211,7 +211,7 @@ public sealed partial class AppController
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             // O original está intacto e as alterações continuam na edição.
-            ShowError("Não foi possível salvar", [("Arquivo", modal.Entry.Name), ("Suas alterações", "continuam na edição")], ex, "Salvar texto");
+            ShowError("Could not save", [("File", modal.Entry.Name), ("Your changes", "remain in the editor")], ex, "Save text");
             return;
         }
         if (outcome == SaveOutcome.ChangedOnDisk)
@@ -221,19 +221,19 @@ public sealed partial class AppController
         }
         modal.Editor = null;
         modal.IsLoading = true;
-        StatusMessage = $"Salvo. O original ficou em {Path.GetFileName(AtomicFileWriter.BackupPathFor(path))}.";
+        StatusMessage = $"Saved. Original kept as {Path.GetFileName(AtomicFileWriter.BackupPathFor(path))}.";
         await LoadTextPreviewAsync(modal, path);
     }
 
     /// <summary>Outro programa mexeu no arquivo depois que a edição começou: substituir só com confirmação explícita.</summary>
     private void ConfirmOverwriteChanged(TextPreviewModal modal, TextEditor editor, string path)
     {
-        var dialog = new DialogModal("O arquivo mudou no disco", [("Arquivo", modal.Entry.Name)])
+        var dialog = new DialogModal("File changed on disk", [("File", modal.Entry.Name)])
         {
-            Message = "Outro programa alterou este arquivo depois que você começou a editar. Salvar substitui a versão dele pela sua (ela vai para a cópia de segurança).",
+            Message = "Another program modified this file after you started editing. Saving replaces their version with yours (theirs is moved to the backup copy).",
         };
-        var cancel = new DialogOption("Continuar editando", DialogOptionKind.Safe, () => CloseModal(dialog), icon: ActionIcon.Back);
-        dialog.Options.Add(new DialogOption("Substituir mesmo assim", DialogOptionKind.Danger, () =>
+        var cancel = new DialogOption("Keep editing", DialogOptionKind.Safe, () => CloseModal(dialog), icon: ActionIcon.Back);
+        dialog.Options.Add(new DialogOption("Overwrite anyway", DialogOptionKind.Danger, () =>
         {
             CloseModal(dialog);
             Track(SaveTextAsync(modal, editor, path, force: true));

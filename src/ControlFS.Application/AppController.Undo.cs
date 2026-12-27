@@ -52,7 +52,7 @@ public sealed partial class AppController
     private void RegisterRenameUndo(string oldPath, string newPath, bool redo)
     {
         var now = DateTimeOffset.Now;
-        PushUndo(new UndoRecord($"Renomear “{Path.GetFileName(oldPath)}” para “{Path.GetFileName(newPath)}”", OperationKind.Rename,
+        PushUndo(new UndoRecord($"Rename “{Path.GetFileName(oldPath)}” to “{Path.GetFileName(newPath)}”", OperationKind.Rename,
             [new UndoStep(UndoStepKind.RenameBack, oldPath, newPath)], now, now, () => RedoRename(oldPath, newPath)), redo);
     }
 
@@ -91,10 +91,10 @@ public sealed partial class AppController
 
     private IEnumerable<MenuItem> UndoMenuItems()
     {
-        yield return new MenuItem(UndoTitle is { } undo ? $"Desfazer: {undo}" : "Desfazer", () => ConfirmUndo(_undo[^1]),
-            _undo.Count == 0 ? "Nada para desfazer nesta sessão." : null,
-            Detail: "Renomear, mover, copiar e mandar para a Lixeira. Exclusão permanente e substituições não se desfazem.", Icon: ActionIcon.Undo, Section: "Operações");
-        yield return new MenuItem(RedoTitle is { } redo ? $"Refazer: {redo}" : "Refazer", ConfirmRedo, _redo.Count == 0 ? "Nada para refazer." : null, Icon: ActionIcon.Redo, Section: "Operações");
+        yield return new MenuItem(UndoTitle is { } undo ? $"Undo: {undo}" : "Undo", () => ConfirmUndo(_undo[^1]),
+            _undo.Count == 0 ? "Nothing to undo in this session." : null,
+            Detail: "Rename, move, copy, and move to Recycle Bin. Permanent deletes and overwrites cannot be undone.", Icon: ActionIcon.Undo, Section: "Operations");
+        yield return new MenuItem(RedoTitle is { } redo ? $"Redo: {redo}" : "Redo", ConfirmRedo, _redo.Count == 0 ? "Nothing to redo." : null, Icon: ActionIcon.Redo, Section: "Operations");
     }
 
     private static string Describe(UndoRecord record)
@@ -102,11 +102,11 @@ public sealed partial class AppController
         var n = record.Steps.Count;
         return record.Steps[0].Kind switch
         {
-            UndoStepKind.RenameBack when n > 1 => $"Volta {Plural.Of(n, "item", "itens")} aos nomes anteriores.",
-            UndoStepKind.RenameBack => $"Volta o nome para \"{Path.GetFileName(record.Steps[0].Original)}\".",
-            UndoStepKind.MoveBack => $"Move {Plural.Of(n, "item", "itens")} de volta para {Path.GetDirectoryName(record.Steps[0].Original)}.",
-            UndoStepKind.DeleteCopy => $"Remove {Plural.Of(n, "cópia criada", "cópias criadas")} pela operação, só se continuarem idênticas e o original ainda existir.",
-            _ => $"Restaura {Plural.Of(n, "item", "itens")} da Lixeira para o local original.",
+            UndoStepKind.RenameBack when n > 1 => $"Restores {Plural.Of(n, "item", "items")} to their previous names.",
+            UndoStepKind.RenameBack => $"Restores the name to \"{Path.GetFileName(record.Steps[0].Original)}\".",
+            UndoStepKind.MoveBack => $"Moves {Plural.Of(n, "item", "items")} back to {Path.GetDirectoryName(record.Steps[0].Original)}.",
+            UndoStepKind.DeleteCopy => $"Removes {Plural.Of(n, "copy created", "copies created")} by the operation, only if they are still identical and the original still exists.",
+            _ => $"Restores {Plural.Of(n, "item", "items")} from the Recycle Bin to their original location.",
         };
     }
 
@@ -114,17 +114,17 @@ public sealed partial class AppController
     {
         if (!_undo.Contains(record))
         {
-            SetStatus("Essa operação já não está na lista de desfazer.");
+            SetStatus("This operation is no longer in the undo list.");
             return;
         }
-        var dialog = new DialogModal($"Desfazer “{record.Title}”?", [("O que acontece", Describe(record))], sensitive: true)
+        var dialog = new DialogModal($"Undo “{record.Title}”?", [("What happens", Describe(record))], sensitive: true)
         {
-            Message = "Antes de mudar qualquer coisa, o ControlFS confere se os itens continuam como a operação deixou; se não, nada é feito.",
+            Message = "Before changing anything, ControlFS checks that the items are still as the operation left them; otherwise nothing is done.",
             Icon = ActionIcon.Undo,
         };
-        var cancel = new DialogOption("Cancelar", DialogOptionKind.Safe, () => CloseModal(dialog), icon: ActionIcon.Cancel);
+        var cancel = new DialogOption("Cancel", DialogOptionKind.Safe, () => CloseModal(dialog), icon: ActionIcon.Cancel);
         dialog.Options.Add(cancel);
-        dialog.Options.Add(new DialogOption("Desfazer", DialogOptionKind.Primary, () =>
+        dialog.Options.Add(new DialogOption("Undo", DialogOptionKind.Primary, () =>
         {
             CloseModal(dialog);
             StartUndo(record);
@@ -154,11 +154,11 @@ public sealed partial class AppController
             UndoStepKind.DeleteCopy => OperationKind.Delete,
             _ => OperationKind.Move,
         };
-        var item = Operations.Enqueue($"Desfazer: {record.Title}", kind, (op, ct) => RunUndoAsync(record, ct));
+        var item = Operations.Enqueue($"Undo: {record.Title}", kind, (op, ct) => RunUndoAsync(record, ct));
         item.Source = record.Steps[0].Current ?? record.Steps[0].Original;
         item.Destination = Path.GetDirectoryName(record.Steps[0].Original);
         _undoRuns[item.Id] = record;
-        StatusMessage = $"Desfazendo \"{record.Title}\"…";
+        StatusMessage = $"Undoing \"{record.Title}\"…";
         RaiseChanged();
     }
 
@@ -170,7 +170,7 @@ public sealed partial class AppController
         if (problems.Count > 0)
             return new OperationResult(OperationState.Failed,
                 [.. problems.Select(p => new ItemResult(p.Name, ItemOutcome.Blocked, OperationErrorKind.AlreadyExists, p.Reason))],
-                OperationErrorKind.AlreadyExists, "Nada foi desfeito: os itens mudaram desde a operação.");
+                OperationErrorKind.AlreadyExists, "Nothing was undone: the items changed since the operation.");
 
         // 2) Aplicar o inverso, item por item.
         var results = new List<ItemResult>();
@@ -179,7 +179,7 @@ public sealed partial class AppController
             var name = Path.GetFileName(step.Original);
             if (ct.IsCancellationRequested)
             {
-                results.Add(new ItemResult(name, ItemOutcome.NotProcessed, Message: "Não processado."));
+                results.Add(new ItemResult(name, ItemOutcome.NotProcessed, Message: "Not processed."));
                 continue;
             }
             try
@@ -192,7 +192,7 @@ public sealed partial class AppController
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                results.Add(new ItemResult(name, ItemOutcome.Failed, OperationErrorKind.Unknown, ErrorText(ex, "Desfazer")));
+                results.Add(new ItemResult(name, ItemOutcome.Failed, OperationErrorKind.Unknown, ErrorText(ex, "Undo")));
             }
         }
         var ok = results.All(r => r.Outcome == ItemOutcome.Succeeded);
@@ -217,14 +217,14 @@ public sealed partial class AppController
             var parent = Path.GetDirectoryName(step.Original) ?? string.Empty;
             string? reason = step.Kind switch
             {
-                UndoStepKind.RenameBack or UndoStepKind.MoveBack when !Exists(step.Current!) => $"\"{Path.GetFileName(step.Current)}\" não está mais em {Path.GetDirectoryName(step.Current)}.",
-                UndoStepKind.RenameBack or UndoStepKind.MoveBack or UndoStepKind.Restore when Exists(step.Original) && !SameItem(step) => $"Já existe um item \"{name}\" em {parent}; nada é sobrescrito.",
-                UndoStepKind.MoveBack or UndoStepKind.Restore when !Directory.Exists(parent) => $"A pasta de origem {parent} não existe mais.",
+                UndoStepKind.RenameBack or UndoStepKind.MoveBack when !Exists(step.Current!) => $"\"{Path.GetFileName(step.Current)}\" is no longer in {Path.GetDirectoryName(step.Current)}.",
+                UndoStepKind.RenameBack or UndoStepKind.MoveBack or UndoStepKind.Restore when Exists(step.Original) && !SameItem(step) => $"An item named \"{name}\" already exists in {parent}; nothing is overwritten.",
+                UndoStepKind.MoveBack or UndoStepKind.Restore when !Directory.Exists(parent) => $"The original folder {parent} no longer exists.",
                 UndoStepKind.MoveBack when !string.Equals(Path.GetFileName(step.Current), name, StringComparison.Ordinal) && Exists(Path.Join(parent, Path.GetFileName(step.Current))) =>
-                    $"Já existe \"{Path.GetFileName(step.Current)}\" em {parent}.",
-                UndoStepKind.DeleteCopy when !Exists(step.Current!) => $"A cópia \"{Path.GetFileName(step.Current)}\" não existe mais.",
-                UndoStepKind.DeleteCopy when !Exists(step.Original) => "O original não existe mais: remover a cópia apagaria o único exemplar.",
-                UndoStepKind.DeleteCopy when UndoFingerprint.Compute(step.Current!) != step.Fingerprint => $"A cópia \"{Path.GetFileName(step.Current)}\" foi alterada depois da operação.",
+                    $"\"{Path.GetFileName(step.Current)}\" already exists in {parent}.",
+                UndoStepKind.DeleteCopy when !Exists(step.Current!) => $"The copy \"{Path.GetFileName(step.Current)}\" no longer exists.",
+                UndoStepKind.DeleteCopy when !Exists(step.Original) => "The original no longer exists: removing the copy would delete the only copy.",
+                UndoStepKind.DeleteCopy when UndoFingerprint.Compute(step.Current!) != step.Fingerprint => $"The copy \"{Path.GetFileName(step.Current)}\" was modified after the operation.",
                 _ => null,
             };
             if (reason is null && step.Kind == UndoStepKind.Restore)
@@ -236,7 +236,7 @@ public sealed partial class AppController
                         r.DeletedAt is { } at && at >= record.Started.AddMinutes(-1) && at <= record.Finished.AddMinutes(1))
                     .OrderByDescending(r => r.DeletedAt)
                     .FirstOrDefault();
-                if (match is null) reason = $"\"{name}\" não está mais na Lixeira.";
+                if (match is null) reason = $"\"{name}\" is no longer in the Recycle Bin.";
                 else recycled[step.Original] = match.Id;
             }
             if (reason is not null) problems.Add((name, reason));
@@ -258,7 +258,7 @@ public sealed partial class AppController
                 var moved = await ops.RunAsync(new FileOperationRequest { Kind = FileOperationKind.Move, Sources = [step.Current!], DestinationFolder = parent },
                     NeverOverwrite.Instance, null, ct);
                 if (moved.FinalState != OperationState.Completed || moved.Placed.Count != 1)
-                    return new ItemResult(name, ItemOutcome.Failed, moved.Error, moved.Message ?? (moved.Items.Count > 0 ? moved.Items[0].Message : null) ?? "Não foi possível mover de volta.");
+                    return new ItemResult(name, ItemOutcome.Failed, moved.Error, moved.Message ?? (moved.Items.Count > 0 ? moved.Items[0].Message : null) ?? "Could not move back.");
                 if (!string.Equals(moved.Placed[0].FinalPath, step.Original, StringComparison.Ordinal)) ops.Rename(moved.Placed[0].FinalPath, name);
                 break;
             }
@@ -266,12 +266,12 @@ public sealed partial class AppController
             {
                 // Confere de novo logo antes: a cópia continua idêntica e o original continua lá.
                 if (!Exists(step.Original) || UndoFingerprint.Compute(step.Current!) != step.Fingerprint)
-                    return new ItemResult(Path.GetFileName(step.Current!), ItemOutcome.Blocked, OperationErrorKind.AlreadyExists, "A cópia ou o original mudou; nada foi removido.");
+                    return new ItemResult(Path.GetFileName(step.Current!), ItemOutcome.Blocked, OperationErrorKind.AlreadyExists, "The copy or the original changed; nothing was removed.");
                 var deleted = await ops.RunAsync(new FileOperationRequest { Kind = FileOperationKind.Delete, Sources = [step.Current!], Permanent = !ops.CanRecycle(step.Current!) },
                     NeverOverwrite.Instance, null, ct);
                 if (deleted.FinalState != OperationState.Completed)
                     return new ItemResult(Path.GetFileName(step.Current!), ItemOutcome.Failed, deleted.Error, (deleted.Items.Count > 0 ? deleted.Items[0].Message : null) ?? deleted.Message);
-                return new ItemResult(Path.GetFileName(step.Current!), ItemOutcome.Succeeded, Message: "Cópia removida.") { SourcePath = step.Current };
+                return new ItemResult(Path.GetFileName(step.Current!), ItemOutcome.Succeeded, Message: "Copy removed.") { SourcePath = step.Current };
             }
             case UndoStepKind.Restore:
                 _recycleBin!.Restore(recycled[step.Original]);
@@ -295,16 +295,16 @@ public sealed partial class AppController
         if (result.FinalState == OperationState.Completed)
         {
             _redo.Add(record);
-            SetStatus($"Desfeito: {record.Title}. Menu → Refazer para repetir.");
+            SetStatus($"Undone: {record.Title}. Menu → Redo to repeat.");
         }
         else
         {
             var lines = result.Items.Where(i => i.Outcome != ItemOutcome.Succeeded).Take(6)
                 .Select(i => ("• " + i.Name, i.Message ?? i.Error.ToString())).ToList();
             var done = result.Count(ItemOutcome.Succeeded);
-            if (done > 0) lines.Insert(0, ("Desfeitos", done.ToString(System.Globalization.CultureInfo.InvariantCulture)));
-            ShowMessage(result.FinalState == OperationState.Failed ? "Não foi possível desfazer" : "Desfeito em parte", lines,
-                (result.Message ?? "Alguns itens não voltaram.") + " A operação saiu da lista de desfazer.", icon: result.FinalState == OperationState.Failed ? ActionIcon.Error : ActionIcon.Warning);
+            if (done > 0) lines.Insert(0, ("Undone", done.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+            ShowMessage(result.FinalState == OperationState.Failed ? "Could not undo" : "Partially undone", lines,
+                (result.Message ?? "Some items could not be restored.") + " The operation was removed from the undo list.", icon: result.FinalState == OperationState.Failed ? ActionIcon.Error : ActionIcon.Warning);
         }
         RefreshAfterUndo(record);
     }
@@ -328,16 +328,16 @@ public sealed partial class AppController
     {
         try
         {
-            if (Exists(newPath)) throw new FileOperationException(OperationErrorKind.AlreadyExists, $"Já existe \"{Path.GetFileName(newPath)}\"; nada é sobrescrito.");
+            if (Exists(newPath)) throw new FileOperationException(OperationErrorKind.AlreadyExists, $"\"{Path.GetFileName(newPath)}\" already exists; nothing is overwritten.");
             var renamed = await Task.Run(() => _fileOps!.Rename(oldPath, Path.GetFileName(newPath)));
             RecordRename(oldPath, renamed);
             RegisterRenameUndo(oldPath, renamed.FullPath ?? newPath, redo: true);
-            SetStatus($"Refeito: renomeado para \"{renamed.Name}\".");
+            SetStatus($"Redone: renamed to \"{renamed.Name}\".");
             if (Browser.Location is PhysicalLocation here && string.Equals(here.FullPath, Path.GetDirectoryName(oldPath), StringComparison.OrdinalIgnoreCase)) Refresh(Browser);
         }
         catch (FileOperationException ex)
         {
-            ShowMessage("Não foi possível refazer", [("Item", Path.GetFileName(oldPath))], ex.Message, icon: ActionIcon.Error);
+            ShowMessage("Could not redo", [("Item", Path.GetFileName(oldPath))], ex.Message, icon: ActionIcon.Error);
         }
     }
 }

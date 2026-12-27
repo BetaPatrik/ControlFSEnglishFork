@@ -26,7 +26,7 @@ internal sealed class RestrictedHttp(HttpMessageHandler handler, UpdateTrust tru
             {
                 var location = response.Headers.Location;
                 response.Dispose();
-                if (location is null) throw new UpdateException("Redirecionamento sem destino.");
+                if (location is null) throw new UpdateException("Redirect missing destination.");
                 uri = location.IsAbsoluteUri ? location : new Uri(uri, location);
                 continue;
             }
@@ -34,24 +34,24 @@ internal sealed class RestrictedHttp(HttpMessageHandler handler, UpdateTrust tru
             {
                 var status = (int)response.StatusCode;
                 response.Dispose();
-                throw new UpdateException($"O servidor de atualizações respondeu {status}.");
+                throw new UpdateException($"The update server responded with {status}.");
             }
             return response;
         }
-        throw new UpdateException("Redirecionamentos demais.");
+        throw new UpdateException("Too many redirects.");
     }
 
     public async Task<byte[]> GetBytesAsync(Uri uri, string accept, int maxBytes, CancellationToken ct)
     {
         using var response = await GetAsync(uri, accept, ct).ConfigureAwait(false);
-        if (response.Content.Headers.ContentLength > maxBytes) throw new UpdateException("Resposta maior que o permitido.");
+        if (response.Content.Headers.ContentLength > maxBytes) throw new UpdateException("Response exceeds the allowed size.");
         await using var stream = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
         using var buffer = new MemoryStream();
         var chunk = new byte[16 * 1024];
         int read;
         while ((read = await stream.ReadAsync(chunk, ct).ConfigureAwait(false)) > 0)
         {
-            if (buffer.Length + read > maxBytes) throw new UpdateException("Resposta maior que o permitido.");
+            if (buffer.Length + read > maxBytes) throw new UpdateException("Response exceeds the allowed size.");
             buffer.Write(chunk, 0, read);
         }
         return buffer.ToArray();
@@ -60,7 +60,7 @@ internal sealed class RestrictedHttp(HttpMessageHandler handler, UpdateTrust tru
     private void EnsureAllowed(Uri uri)
     {
         if (uri.Scheme != Uri.UriSchemeHttps || !uri.IsDefaultPort || !trust.AllowedHosts.Contains(uri.Host))
-            throw new UpdateException($"Origem de atualização não permitida: {uri.Host}");
+            throw new UpdateException($"Update origin not allowed: {uri.Host}");
     }
 
     public void Dispose() => _client.Dispose();

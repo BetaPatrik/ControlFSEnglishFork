@@ -75,7 +75,7 @@ internal sealed class TutorialOverlayView
         var modal = _app.TopModal is not null;
         _target = modal ? TutorialTarget.Modal : card.Target;
         var prompts = card.Actions.Select(a => _app.PromptProvider.For(a.Action, a.Label)).ToList();
-        var options = _app.PromptProvider.For(InputAction.ToggleSelection, "Opções do tutorial");
+        var options = _app.PromptProvider.For(InputAction.ToggleSelection, "Tutorial options");
         var key = $"{card.Number}|{card.Title}|{_target}|{Theme.Revision}|{Theme.Viewport}|{Theme.Layout.Tier}|{string.Join(",", prompts.Select(p => p.Key + p.Button))}|{options.Key}";
         if (key != _key || _card is null)
         {
@@ -97,7 +97,7 @@ internal sealed class TutorialOverlayView
         var stack = new StackPanel { Spacing = Theme.SpaceS };
         stack.Children.Add(new TextBlock
         {
-            Text = $"TUTORIAL · PASSO {card.Number} DE {card.Count}",
+            Text = $"TUTORIAL · STEP {card.Number} OF {card.Count}",
             FontSize = Theme.FontBody,
             FontWeight = FontWeights.SemiBold,
             CharacterSpacing = 40,
@@ -119,8 +119,8 @@ internal sealed class TutorialOverlayView
         chip.Tapped += (_, _) => _app.Handle(InputAction.ToggleSelection);
         Controls.Hover.AttachDim(chip);
         exits.Children.Add(chip);
-        if (card.Number > 1) exits.Children.Add(LinkButton("Voltar passo", _app.PreviousTutorialStep));
-        exits.Children.Add(LinkButton("Pular tutorial", _app.SkipTutorial));
+        if (card.Number > 1) exits.Children.Add(LinkButton("Previous step", _app.PreviousTutorialStep));
+        exits.Children.Add(LinkButton("Skip tutorial", _app.SkipTutorial));
         stack.Children.Add(exits);
 
         var border = new Border
@@ -133,7 +133,7 @@ internal sealed class TutorialOverlayView
             Padding = new Thickness(Theme.Space(20), Theme.SpaceM, Theme.Space(20), Theme.SpaceM),
             Width = CardWidth(compact),
         };
-        AutomationProperties.SetName(border, $"Tutorial, passo {card.Number} de {card.Count}: {card.Title}. {card.Instruction}");
+        AutomationProperties.SetName(border, $"Tutorial, step {card.Number} of {card.Count}: {card.Title}. {card.Instruction}");
         return border;
     }
 

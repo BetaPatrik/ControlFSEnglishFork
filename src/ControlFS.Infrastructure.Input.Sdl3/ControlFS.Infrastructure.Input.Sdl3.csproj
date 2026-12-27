@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net10.0-windows</TargetFramework>
     <RootNamespace>ControlFS.Infrastructure.Input.Sdl3</RootNamespace>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
@@ -13,3 +13,5 @@
     <InternalsVisibleTo Include="ControlFS.UnitTests" />
   </ItemGroup>
 </Project>
+
+

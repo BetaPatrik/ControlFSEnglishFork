@@ -61,7 +61,7 @@ internal sealed class DestinationGuard
         var full = Path.GetFullPath(path);
         if (allowRoot && string.Equals(Path.TrimEndingDirectorySeparator(full), _root, _comparison)) return;
         if (!full.StartsWith(_rootWithSeparator, _comparison))
-            throw new FileOperationException(OperationErrorKind.PathRejected, "Caminho final fora da pasta de destino autorizada.");
+            throw new FileOperationException(OperationErrorKind.PathRejected, "Final path is outside the authorized destination folder.");
     }
 
     public static bool IsLink(FileSystemInfo info) =>

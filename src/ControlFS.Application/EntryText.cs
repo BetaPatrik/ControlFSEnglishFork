@@ -10,7 +10,7 @@ namespace ControlFS.Application;
 /// </summary>
 public static class EntryText
 {
-    public static CultureInfo Culture { get; } = CultureInfo.GetCultureInfo("pt-BR");
+    public static CultureInfo Culture { get; } = CultureInfo.GetCultureInfo("en-US");
 
     /// <summary>
     /// Nome mostrado na lista, na grade e dito pelo Narrador: o nome do arquivo, exceto nos atalhos de jogos da Steam, que
@@ -21,17 +21,17 @@ public static class EntryText
 
     public static string TypeName(FileEntry entry) => entry.Kind switch
     {
-        EntryKind.File when entry.IsSteamGame => "Jogo da Steam",
+        EntryKind.File when entry.IsSteamGame => "Steam game",
         EntryKind.Drive => entry.Drive switch
         {
-            DriveKind.Removable => "Unidade removível (USB)",
-            DriveKind.Optical => "Unidade óptica",
-            DriveKind.Network => "Unidade de rede",
-            _ => "Unidade local",
+            DriveKind.Removable => "Removable drive (USB)",
+            DriveKind.Optical => "Optical drive",
+            DriveKind.Network => "Network drive",
+            _ => "Local drive",
         },
-        EntryKind.KnownFolder => "Pasta especial",
-        EntryKind.Directory or EntryKind.ArchiveDirectory => "Pasta",
-        _ => entry.Extension.Length > 1 ? "Arquivo " + entry.Extension[1..].ToUpperInvariant() : "Arquivo",
+        EntryKind.KnownFolder => "Special folder",
+        EntryKind.Directory or EntryKind.ArchiveDirectory => "Folder",
+        _ => entry.Extension.Length > 1 ? entry.Extension[1..].ToUpperInvariant() + " file" : "File",
     };
 
     public static string Size(long bytes) => bytes switch
@@ -44,7 +44,7 @@ public static class EntryText
     };
 
     /// <summary>"1 item", "1.234 itens".</summary>
-    public static string Items(long count) => count == 1 ? "1 item" : string.Create(Culture, $"{count:N0} itens");
+    public static string Items(long count) => count == 1 ? "1 item" : string.Create(Culture, $"{count:N0} items");
 
     /// <summary>
     /// Linha de conteúdo de uma pasta nos cartões: "124 itens • 5,2 GB"; "Calculando…" enquanto a soma roda; com "+"
@@ -54,8 +54,8 @@ public static class EntryText
     {
         FolderStatsState.Ready => $"{Items(stats.Items)} • {Size(stats.Bytes)}",
         FolderStatsState.Partial => $"{Items(stats.Items)}+ • {Size(stats.Bytes)}+",
-        FolderStatsState.Unavailable => "Conteúdo indisponível",
-        _ => "Calculando…",
+        FolderStatsState.Unavailable => "Content unavailable",
+        _ => "Calculating…",
     };
 
     /// <summary>
@@ -67,7 +67,7 @@ public static class EntryText
         FolderStatsState.Ready => Size(stats.Bytes),
         FolderStatsState.Partial => Size(stats.Bytes) + "+",
         FolderStatsState.Unavailable => string.Empty,
-        _ => "Calculando…",
+        _ => "Calculating…",
     };
 
     /// <summary>
@@ -78,9 +78,9 @@ public static class EntryText
     {
         var local = value.ToLocalTime().DateTime;
         var time = local.ToString("HH:mm", Culture);
-        if (local.Date == now.Date) return "Hoje, " + time;
-        if (local.Date == now.Date.AddDays(-1)) return "Ontem, " + time;
-        return local.ToString("dd/MM/yyyy", Culture) + ", " + time;
+        if (local.Date == now.Date) return "Today, " + time;
+        if (local.Date == now.Date.AddDays(-1)) return "Yesterday, " + time;
+        return local.ToString("MM/dd/yyyy", Culture) + ", " + time;
     }
 
     /// <summary>Data amigável em relação ao relógio do computador.</summary>
@@ -90,12 +90,12 @@ public static class EntryText
     public static string DriveUsage(FileEntry drive)
     {
         if (drive.Volume is not { TotalBytes: > 0 } volume) return drive.Detail ?? TypeName(drive);
-        var text = $"{Size(volume.FreeBytes)} livres de {Size(volume.TotalBytes)}";
+        var text = $"{Size(volume.FreeBytes)} free of {Size(volume.TotalBytes)}";
         var kind = drive.Drive switch
         {
             DriveKind.Removable => "USB",
-            DriveKind.Network => "Rede",
-            DriveKind.Optical => "Óptica",
+            DriveKind.Network => "Network",
+            DriveKind.Optical => "Optical",
             _ => null,
         };
         return string.Join(" · ", new[] { kind, text, volume.FileSystem }.Where(p => p is { Length: > 0 }));

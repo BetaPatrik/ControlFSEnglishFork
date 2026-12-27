@@ -20,10 +20,10 @@ public sealed partial class VirtualDiskService : IDiskImageService
 
     public string Mount(string imagePath, CancellationToken cancellationToken)
     {
-        if (!OperatingSystem.IsWindows()) throw new FileOperationException(OperationErrorKind.UnsupportedFormat, "Montar imagens só funciona no Windows.");
+        if (!OperatingSystem.IsWindows()) throw new FileOperationException(OperationErrorKind.UnsupportedFormat, "Mounting disk images is only supported on Windows.");
         var path = Path.GetFullPath(imagePath);
-        if (!DiskImageFormats.IsMountable(path)) throw new FileOperationException(OperationErrorKind.UnsupportedFormat, "O Windows monta apenas imagens .iso, .img, .vhd e .vhdx.");
-        if (!File.Exists(path)) throw new FileOperationException(OperationErrorKind.DestinationUnavailable, "A imagem não existe mais.");
+        if (!DiskImageFormats.IsMountable(path)) throw new FileOperationException(OperationErrorKind.UnsupportedFormat, "Windows only mounts .iso, .img, .vhd, and .vhdx images.");
+        if (!File.Exists(path)) throw new FileOperationException(OperationErrorKind.DestinationUnavailable, "The image file no longer exists.");
         var optical = DiskImageFormats.IsOptical(path);
         using var disk = Open(path, optical, forDetach: false);
         // Já montada (pelo ControlFS, pelo Explorador…): só encontra a unidade.
@@ -33,8 +33,8 @@ public sealed partial class VirtualDiskService : IDiskImageService
             var parameters = new AttachParameters { Version = 1 };
             var flags = AttachPermanentLifetime | (optical ? AttachReadOnly : 0u);
             var rc = AttachVirtualDisk(disk, IntPtr.Zero, flags, 0, ref parameters, IntPtr.Zero);
-            if (rc != 0) throw Explain(rc, "montar");
-            physical = PhysicalPath(disk) ?? throw new FileOperationException(OperationErrorKind.Unknown, "A imagem foi montada, mas o Windows não informou o disco criado.");
+            if (rc != 0) throw Explain(rc, "mount");
+            physical = PhysicalPath(disk) ?? throw new FileOperationException(OperationErrorKind.Unknown, "The image was mounted, but Windows did not report the created disk.");
         }
         var device = DeviceNumber(physical);
         var deadline = DateTime.UtcNow + LetterTimeout;
@@ -49,7 +49,7 @@ public sealed partial class VirtualDiskService : IDiskImageService
         // Sem letra (ex.: VHD sem partição reconhecível): não deixa um disco invisível montado.
         _ = DetachVirtualDisk(disk, 0, 0);
         throw new FileOperationException(OperationErrorKind.UnsupportedFormat,
-            "O Windows montou a imagem, mas não encontrou um volume para mostrar (disco sem partição ou sistema de arquivos desconhecido). A imagem foi desmontada.");
+            "Windows mounted the image, but found no volume to display (unpartitioned disk or unknown file system). The image was unmounted.");
     }
 
     public string? ImageBehind(string driveRoot)
@@ -84,8 +84,8 @@ public sealed partial class VirtualDiskService : IDiskImageService
 
     public void Unmount(string driveRoot)
     {
-        if (!OperatingSystem.IsWindows()) throw new FileOperationException(OperationErrorKind.UnsupportedFormat, "Desmontar imagens só funciona no Windows.");
-        var image = ImageBehind(driveRoot) ?? throw new FileOperationException(OperationErrorKind.UnsupportedFormat, "Esta unidade não é uma imagem montada.");
+        if (!OperatingSystem.IsWindows()) throw new FileOperationException(OperationErrorKind.UnsupportedFormat, "Unmounting disk images is only supported on Windows.");
+        var image = ImageBehind(driveRoot) ?? throw new FileOperationException(OperationErrorKind.UnsupportedFormat, "This drive is not a mounted image.");
         var optical = DiskImageFormats.IsOptical(image) || !Path.GetExtension(image).StartsWith(".vhd", StringComparison.OrdinalIgnoreCase);
         uint rc;
         try
@@ -103,7 +103,7 @@ public sealed partial class VirtualDiskService : IDiskImageService
             using var disk = Open(image, optical, forDetach: false);
             rc = DetachVirtualDisk(disk, 0, 0);
         }
-        if (rc != 0) throw Explain(rc, "desmontar");
+        if (rc != 0) throw Explain(rc, "unmount");
     }
 
     // ---------------- Abrir e caminhos ----------------
@@ -131,7 +131,7 @@ public sealed partial class VirtualDiskService : IDiskImageService
         if (rc != 0)
         {
             handle.Dispose();
-            throw Explain(rc, forDetach ? "desmontar" : "montar");
+            throw Explain(rc, forDetach ? "unmount" : "mount");
         }
         return handle;
     }
@@ -233,17 +233,17 @@ public sealed partial class VirtualDiskService : IDiskImageService
 
     private static FileOperationException Explain(uint code, string verb) => code switch
     {
-        ErrorFileNotFound or ErrorPathNotFound => new(OperationErrorKind.DestinationUnavailable, "A imagem não existe mais."),
+        ErrorFileNotFound or ErrorPathNotFound => new(OperationErrorKind.DestinationUnavailable, "The image file no longer exists."),
         ErrorAccessDenied or ErrorPrivilegeNotHeld => new(OperationErrorKind.AccessDenied,
-            $"O Windows negou permissão para {verb} esta imagem. Discos rígidos virtuais (VHD/VHDX) exigem o ControlFS aberto como administrador."),
-        ErrorSharingViolation => new(OperationErrorKind.AccessDenied, $"Outro programa está usando a imagem; feche-o e tente {verb} de novo."),
-        ErrorFileCorrupt or ErrorDiskCorrupt => new(OperationErrorKind.Corrupt, "A imagem está danificada."),
+            $"Windows denied permission to {verb} this image. Virtual hard disks (VHD/VHDX) require running ControlFS as administrator."),
+        ErrorSharingViolation => new(OperationErrorKind.AccessDenied, $"Another program is using the image; close it and try to {verb} again."),
+        ErrorFileCorrupt or ErrorDiskCorrupt => new(OperationErrorKind.Corrupt, "The image file is corrupted."),
         ErrorFileSystemLimitation or ErrorSparseNotAllowed => new(OperationErrorKind.UnsupportedFormat,
-            "O Windows não monta esta imagem porque ela está compactada ou é um arquivo esparso; copie a imagem para outra pasta e tente de novo."),
+            "Windows cannot mount this image because it is compressed or a sparse file; copy the image to another folder and try again."),
         ErrorNotSupported or ErrorVirtdiskNotVirtualDisk or ErrorVirtdiskProviderNotFound or ErrorInvalidParameter => new(OperationErrorKind.UnsupportedFormat,
-            "O Windows não reconheceu este arquivo como uma imagem de disco."),
-        ErrorBusy or ErrorDeviceInUse => new(OperationErrorKind.AccessDenied, "A unidade está em uso; feche os arquivos abertos nela e tente de novo."),
-        _ => new(OperationErrorKind.Unknown, $"O Windows não conseguiu {verb} a imagem (código {code})."),
+            "Windows did not recognize this file as a disk image."),
+        ErrorBusy or ErrorDeviceInUse => new(OperationErrorKind.AccessDenied, "The drive is in use; close any open files on it and try again."),
+        _ => new(OperationErrorKind.Unknown, $"Windows could not {verb} the image (error code {code})."),
     };
 
     // ---------------- Win32 ----------------

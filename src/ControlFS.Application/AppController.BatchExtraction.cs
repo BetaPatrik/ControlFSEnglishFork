@@ -37,21 +37,21 @@ public sealed partial class AppController
         if (pane.Location is not PhysicalLocation here || archives.Count == 0) return;
         var lines = new List<(string, string)>
         {
-            ("Destino", here.FullPath),
-            ("Pastas", "uma pasta nova para cada compactado (se o nome existir, \"(2)\")"),
+            ("Destination", here.FullPath),
+            ("Folders", "a new folder for each archive (if the name exists, \"(2)\")"),
         };
         foreach (var archive in archives.Take(8))
             lines.Add(("• " + Path.GetFileName(archive), "→ " + ArchiveFormats.StemOf(archive)));
-        if (archives.Count > 8) lines.Add(("…", $"mais {archives.Count - 8}"));
-        lines.Add(("Segurança", "conteúdos nunca se misturam; links bloqueados; nada é executado"));
+        if (archives.Count > 8) lines.Add(("…", $"{archives.Count - 8} more"));
+        lines.Add(("Security", "contents are never mixed; links are blocked; nothing is executed"));
 
-        var dialog = new DialogModal($"Extrair {Plural.Of(archives.Count, "compactado", "compactados")}", lines)
+        var dialog = new DialogModal($"Extract {Plural.Of(archives.Count, "archive", "archives")}", lines)
         {
-            Message = "Cada compactado entra na fila como uma operação própria. Os protegidos por senha pedem a senha na vez deles.",
+            Message = "Each archive is queued as its own operation. Password-protected archives ask for their password when their turn comes.",
             Icon = ActionIcon.Extract,
         };
-        var cancel = new DialogOption("Cancelar", DialogOptionKind.Safe, () => CloseModal(dialog), icon: ActionIcon.Cancel);
-        dialog.Options.Add(new DialogOption("Extrair", DialogOptionKind.Primary, () =>
+        var cancel = new DialogOption("Cancel", DialogOptionKind.Safe, () => CloseModal(dialog), icon: ActionIcon.Cancel);
+        dialog.Options.Add(new DialogOption("Extract", DialogOptionKind.Primary, () =>
         {
             CloseModal(dialog);
             pane.List.ClearSelection();
@@ -69,13 +69,13 @@ public sealed partial class AppController
             var format = await Task.Run(() => _archives.Detect(archive));
             if (!ArchiveFormats.CanExtract(format))
             {
-                RecordBatchResult(batch, archive, OperationState.Failed, "não é um compactado suportado (conteúdo)");
+                RecordBatchResult(batch, archive, OperationState.Failed, "not a supported archive (by content)");
                 continue;
             }
             // Sem perguntar senha antes: a fila é serial, então quem precisar de senha pergunta na sua vez (uma de cada vez).
             Enqueue(new ExtractionPlan(archive, batch.Destination, Dedicated: true, Selected: null, BasePath: string.Empty, batch), password: null);
         }
-        StatusMessage = $"{Plural.Of(batch.Archives.Count, "extração", "extrações")} na fila, cada uma na sua pasta.";
+        StatusMessage = $"{Plural.Of(batch.Archives.Count, "extraction", "extractions")} queued, each in its own folder.";
         RaiseChanged();
     }
 
@@ -85,10 +85,10 @@ public sealed partial class AppController
         var problems = result.Count(ItemOutcome.Failed) + result.Count(ItemOutcome.Blocked) + result.Count(ItemOutcome.NotProcessed);
         var detail = result.FinalState switch
         {
-            OperationState.Completed => $"concluída ({Plural.Of(result.Count(ItemOutcome.Succeeded), "arquivo", "arquivos")}){folder}",
-            OperationState.CompletedWithWarnings => $"com avisos ({Plural.Of(problems, "problema", "problemas")}){folder}",
-            OperationState.Cancelled => "cancelada" + folder,
-            _ => "falhou: " + (result.Message ?? result.Error.ToString()),
+            OperationState.Completed => $"completed ({Plural.Of(result.Count(ItemOutcome.Succeeded), "file", "files")}){folder}",
+            OperationState.CompletedWithWarnings => $"with warnings ({Plural.Of(problems, "problem", "problems")}){folder}",
+            OperationState.Cancelled => "canceled" + folder,
+            _ => "failed: " + (result.Message ?? result.Error.ToString()),
         };
         RecordBatchResult(batch, archive, result.FinalState, detail);
     }
@@ -105,17 +105,17 @@ public sealed partial class AppController
     private void ShowBatchResult(ExtractionBatch batch)
     {
         var allOk = batch.Results.Values.All(r => r.State == OperationState.Completed);
-        var lines = new List<(string, string)> { ("Destino", batch.Destination) };
+        var lines = new List<(string, string)> { ("Destination", batch.Destination) };
         foreach (var archive in batch.Archives)
             lines.Add((Path.GetFileName(archive), batch.Results[archive].Detail));
-        var dialog = new DialogModal($"Extração de {Plural.Of(batch.Archives.Count, "compactado", "compactados")} " + (allOk ? "concluída" : "com problemas"), lines)
+        var dialog = new DialogModal($"Extraction of {Plural.Of(batch.Archives.Count, "archive", "archives")} " + (allOk ? "completed" : "had problems"), lines)
         {
-            Message = "Detalhes de cada compactado (e tentar de novo) em Menu → Operações.",
+            Message = "Details for each archive (and retry) in Menu → Operations.",
             Icon = allOk ? ActionIcon.Success : ActionIcon.Warning,
         };
-        var close = new DialogOption("Fechar", DialogOptionKind.Safe, () => CloseModal(dialog), icon: ActionIcon.Close);
+        var close = new DialogOption("Close", DialogOptionKind.Safe, () => CloseModal(dialog), icon: ActionIcon.Close);
         if (Directory.Exists(batch.Destination))
-            dialog.Options.Add(new DialogOption("Abrir pasta de destino", DialogOptionKind.Primary, () =>
+            dialog.Options.Add(new DialogOption("Open destination folder", DialogOptionKind.Primary, () =>
             {
                 CloseModal(dialog);
                 Screen = Screen.Browser;

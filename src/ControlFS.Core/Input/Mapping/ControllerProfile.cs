@@ -85,20 +85,20 @@ public static class MappingTargets
         var back = convention == ConfirmBackConvention.SouthConfirms ? PhysicalControl.East : PhysicalControl.South;
         return
         [
-            new(PhysicalControl.DPadUp, "Cima", false),
-            new(PhysicalControl.DPadDown, "Baixo", false),
-            new(PhysicalControl.DPadLeft, "Esquerda", false),
-            new(PhysicalControl.DPadRight, "Direita", false),
-            new(confirm, "Confirmar (abrir)", false),
-            new(back, "Voltar", false),
-            new(PhysicalControl.North, "Ações", true),
+            new(PhysicalControl.DPadUp, "Up", false),
+            new(PhysicalControl.DPadDown, "Down", false),
+            new(PhysicalControl.DPadLeft, "Left", false),
+            new(PhysicalControl.DPadRight, "Right", false),
+            new(confirm, "Confirm (open)", false),
+            new(back, "Back", false),
+            new(PhysicalControl.North, "Actions", true),
             new(PhysicalControl.Start, "Menu", true),
-            new(PhysicalControl.West, "Marcar", true),
-            new(PhysicalControl.LeftShoulder, "Região anterior", true),
-            new(PhysicalControl.RightShoulder, "Próxima região", true),
-            new(PhysicalControl.LeftTrigger, "Página acima", true),
-            new(PhysicalControl.RightTrigger, "Página abaixo", true),
-            new(PhysicalControl.Select, "Buscar", true),
+            new(PhysicalControl.West, "Select", true),
+            new(PhysicalControl.LeftShoulder, "Previous region", true),
+            new(PhysicalControl.RightShoulder, "Next region", true),
+            new(PhysicalControl.LeftTrigger, "Page up", true),
+            new(PhysicalControl.RightTrigger, "Page down", true),
+            new(PhysicalControl.Select, "Search", true),
         ];
     }
 }

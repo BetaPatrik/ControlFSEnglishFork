@@ -50,7 +50,7 @@ public static class ButtonGlyphs
     {
         InputAction.Confirm => "Enter",
         InputAction.Back => "Esc",
-        InputAction.ToggleSelection => "Espaço",
+        InputAction.ToggleSelection => "Space",
         InputAction.OpenContextMenu => "F2",
         InputAction.OpenAppMenu => "F10",
         InputAction.Search => "Ctrl+F",

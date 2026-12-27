@@ -15,15 +15,15 @@ public sealed partial class AppController
 
     internal void ShowAbout()
     {
-        var channel = Settings.IncludePrereleases ?? (_updates?.CurrentVersion.IsPrerelease ?? true) ? "inclui pré-lançamentos" : "somente estáveis";
+        var channel = Settings.IncludePrereleases ?? (_updates?.CurrentVersion.IsPrerelease ?? true) ? "includes prereleases" : "stable only";
         PushModal(new AboutModal(AppVersion,
         [
-            ("Versão", AppVersion),
-            ("Atualizações", _updates is null ? "indisponíveis nesta compilação" : $"{(_updates.IsInstalled ? "automáticas (versão instalada)" : "manuais (versão portátil)")} · {channel}"),
-            ("Licença", "GNU Affero General Public License v3.0 only (AGPL-3.0-only)"),
-            ("Código-fonte", SourceUrl),
-            ("Avisos de terceiros", "THIRD_PARTY_NOTICES.md, no código-fonte e na pasta de instalação"),
-            ("Privacidade", "sem login, sem telemetria; tudo fica no seu computador"),
+            ("Version", AppVersion),
+            ("Updates", _updates is null ? "unavailable in this build" : $"{(_updates.IsInstalled ? "automatic (installed version)" : "manual (portable version)")} · {channel}"),
+            ("License", "GNU Affero General Public License v3.0 only (AGPL-3.0-only)"),
+            ("Source code", SourceUrl),
+            ("Third-party notices", "THIRD_PARTY_NOTICES.md, in the source code and installation folder"),
+            ("Privacy", "no login, no telemetry; everything stays on your computer"),
         ]));
     }
 

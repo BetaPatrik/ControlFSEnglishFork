@@ -31,14 +31,14 @@ internal static class CompanionPage
         var start = html.IndexOf("<script>", StringComparison.Ordinal) + "<script>".Length;
         var end = html.IndexOf("</script>", start, StringComparison.Ordinal);
         if (start < "<script>".Length || end < 0 || html.IndexOf("<script", end, StringComparison.Ordinal) >= 0)
-            throw new InvalidOperationException("A página do celular precisa de exatamente um <script>.");
+            throw new InvalidOperationException("The phone page must contain exactly one <script>.");
         var hash = "sha256-" + Convert.ToBase64String(SHA256.HashData(Encoding.UTF8.GetBytes(html[start..end])));
         return (Encoding.UTF8.GetBytes(html), hash);
     }
 
     private static string Read(string name)
     {
-        using var stream = typeof(CompanionPage).Assembly.GetManifestResourceStream(name) ?? throw new InvalidOperationException($"Recurso ausente: {name}");
+        using var stream = typeof(CompanionPage).Assembly.GetManifestResourceStream(name) ?? throw new InvalidOperationException($"Missing resource: {name}");
         using var reader = new StreamReader(stream, Encoding.UTF8);
         return reader.ReadToEnd();
     }

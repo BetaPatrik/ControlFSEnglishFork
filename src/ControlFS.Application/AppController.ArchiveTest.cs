@@ -37,7 +37,7 @@ public sealed partial class AppController
         }
         catch (ArchiveAccessException ex)
         {
-            ShowMessage("Não foi possível testar", [("Arquivo", Path.GetFileName(archivePath)), ("Motivo", ex.Message)], icon: ActionIcon.Error);
+            ShowMessage("Couldn't test archive", [("File", Path.GetFileName(archivePath)), ("Reason", ex.Message)], icon: ActionIcon.Error);
             return;
         }
         if (needsPassword) AskSecretFor(archivePath, null, secret => EnqueueArchiveTest(archivePath, secret));
@@ -47,14 +47,14 @@ public sealed partial class AppController
     private void EnqueueArchiveTest(string archivePath, string? password)
     {
         var request = new ArchiveTestRequest { ArchivePath = archivePath, Password = password, Limits = Limits };
-        var item = Operations.Enqueue($"Testar {Path.GetFileName(archivePath)}", OperationKind.TestArchive, async (op, ct) =>
+        var item = Operations.Enqueue($"Test {Path.GetFileName(archivePath)}", OperationKind.TestArchive, async (op, ct) =>
         {
             var progress = Operations.ProgressFor(op);
             return await _archives.TestAsync(request, progress, ct);
         });
         item.RetryAction = () => BeginArchiveTest(archivePath);
         _archiveTests[item.Id] = archivePath;
-        StatusMessage = "Teste de integridade iniciado. Nada será gravado.";
+        StatusMessage = "Integrity test started. Nothing will be written.";
         RaiseChanged();
     }
 
@@ -62,7 +62,7 @@ public sealed partial class AppController
     {
         if (result.Error is OperationErrorKind.WrongPassword or OperationErrorKind.PasswordRequired)
         {
-            AskSecretFor(archivePath, result.Error == OperationErrorKind.WrongPassword ? "Senha incorreta. Tente novamente." : null,
+            AskSecretFor(archivePath, result.Error == OperationErrorKind.WrongPassword ? "Incorrect password. Try again." : null,
                 secret => EnqueueArchiveTest(archivePath, secret));
             return;
         }
@@ -73,21 +73,21 @@ public sealed partial class AppController
     {
         var title = result.FinalState switch
         {
-            OperationState.Completed => "Integridade: nenhum problema encontrado",
-            OperationState.CompletedWithWarnings => "Integridade: problemas encontrados",
-            OperationState.Cancelled => "Teste de integridade cancelado",
-            _ => "Teste de integridade falhou",
+            OperationState.Completed => "Integrity: no problems found",
+            OperationState.CompletedWithWarnings => "Integrity: problems found",
+            OperationState.Cancelled => "Integrity test canceled",
+            _ => "Integrity test failed",
         };
         var ok = result.Items.Where(i => i.Outcome == ItemOutcome.Succeeded).ToList();
-        var lines = new List<(string, string)> { ("Arquivo", Path.GetFileName(archivePath)) };
+        var lines = new List<(string, string)> { ("File", Path.GetFileName(archivePath)) };
         void Line(string label, int n)
         {
             if (n > 0) lines.Add((label, n.ToString()));
         }
-        Line("Conferidas pelo CRC", ok.Count(i => !i.NoChecksum));
-        Line("Lidas sem checksum para conferir", ok.Count(i => i.NoChecksum));
-        Line("Com falha", result.Count(ItemOutcome.Failed));
-        Line("Não verificadas", result.Count(ItemOutcome.NotProcessed));
+        Line("Verified by CRC", ok.Count(i => !i.NoChecksum));
+        Line("Read without checksum to verify", ok.Count(i => i.NoChecksum));
+        Line("Failed", result.Count(ItemOutcome.Failed));
+        Line("Not checked", result.Count(ItemOutcome.NotProcessed));
         foreach (var problem in result.Items.Where(i => i.Outcome == ItemOutcome.Failed).Take(6))
             lines.Add(("• " + problem.Name, problem.Message ?? problem.Error.ToString()));
 
@@ -95,11 +95,11 @@ public sealed partial class AppController
         {
             Icon = ResultIcon(result.FinalState),
             Message = (result.Message is { } m ? m + " " : string.Empty) +
-                "O teste confere se os dados podem ser lidos e batem com o CRC; não é uma verificação de vírus.",
+                "This test checks whether the data can be read and matches its CRC; it is not a virus scan.",
         };
-        var close = new DialogOption("Fechar", DialogOptionKind.Safe, () => CloseModal(dialog), icon: ActionIcon.Close);
+        var close = new DialogOption("Close", DialogOptionKind.Safe, () => CloseModal(dialog), icon: ActionIcon.Close);
         if (item.CanRetry)
-            dialog.Options.Add(new DialogOption("Testar de novo", DialogOptionKind.Primary, () =>
+            dialog.Options.Add(new DialogOption("Test again", DialogOptionKind.Primary, () =>
             {
                 CloseModal(dialog);
                 Operations.Retry(item);

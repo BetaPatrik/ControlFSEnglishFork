@@ -8,7 +8,7 @@ namespace ControlFS.Core.Input.Mapping;
 /// <summary>Perfil de controle rejeitado (arquivo importado ou salvo). A mensagem é para o usuário.</summary>
 public sealed class ControllerProfileException : Exception
 {
-    public ControllerProfileException() : base("Perfil de controle inválido.")
+    public ControllerProfileException() : base("Invalid controller profile.")
     {
     }
 
@@ -60,8 +60,8 @@ public static class ControllerProfileSerializer
 
     public static ControllerProfile Parse(ReadOnlySpan<byte> utf8)
     {
-        if (utf8.Length > MaxBytes) throw new ControllerProfileException($"Arquivo grande demais para um perfil (máximo {MaxBytes / 1024} KB).");
-        if (utf8.Length == 0) throw new ControllerProfileException("Arquivo vazio.");
+        if (utf8.Length > MaxBytes) throw new ControllerProfileException($"File is too large for a profile (maximum {MaxBytes / 1024} KB).");
+        if (utf8.Length == 0) throw new ControllerProfileException("Empty file.");
         JsonDocument document;
         try
         {
@@ -69,7 +69,7 @@ public static class ControllerProfileSerializer
         }
         catch (JsonException ex)
         {
-            throw new ControllerProfileException("Não é um perfil de controle válido (JSON malformado).", ex);
+            throw new ControllerProfileException("Not a valid controller profile (malformed JSON).", ex);
         }
         using (document)
         {
@@ -79,7 +79,7 @@ public static class ControllerProfileSerializer
             }
             catch (InvalidOperationException ex)
             {
-                throw new ControllerProfileException("Perfil de controle com tipos inválidos.", ex);
+                throw new ControllerProfileException("Controller profile contains invalid types.", ex);
             }
         }
     }
@@ -144,21 +144,21 @@ public static class ControllerProfileSerializer
     public static void Validate(ControllerProfile profile)
     {
         ArgumentNullException.ThrowIfNull(profile);
-        if (profile.Name.Length is 0 or > MaxNameLength || profile.Name.Any(IsHidden)) throw Invalid("nome");
+        if (profile.Name.Length is 0 or > MaxNameLength || profile.Name.Any(IsHidden)) throw Invalid("name");
         ValidateMatch(profile.Match);
-        if (profile.Axes.Count > MaxItems || profile.Bindings.Count > MaxItems) throw Invalid("itens demais");
+        if (profile.Axes.Count > MaxItems || profile.Bindings.Count > MaxItems) throw Invalid("too many items");
         var axisIndexes = new HashSet<int>();
         foreach (var axis in profile.Axes)
         {
-            if (axis.Index is < 0 or > MaxRawIndex || !axisIndexes.Add(axis.Index)) throw Invalid("eixo");
-            if (!double.IsFinite(axis.Neutral) || axis.Neutral is < -1 or > 1) throw Invalid("neutro do eixo");
-            if (!double.IsFinite(axis.Deadzone) || axis.Deadzone is < 0.05 or > 0.9) throw Invalid("zona morta");
+            if (axis.Index is < 0 or > MaxRawIndex || !axisIndexes.Add(axis.Index)) throw Invalid("axis");
+            if (!double.IsFinite(axis.Neutral) || axis.Neutral is < -1 or > 1) throw Invalid("axis neutral");
+            if (!double.IsFinite(axis.Deadzone) || axis.Deadzone is < 0.05 or > 0.9) throw Invalid("deadzone");
         }
         var inputs = new HashSet<RawBinding>();
         foreach (var (control, binding) in profile.Bindings)
         {
-            if (!MappingTargets.Allowed.Contains(control)) throw Invalid("controle");
-            if (binding.Index is < 0 or > MaxRawIndex) throw Invalid("índice");
+            if (!MappingTargets.Allowed.Contains(control)) throw Invalid("control");
+            if (binding.Index is < 0 or > MaxRawIndex) throw Invalid("index");
             var directionOk = binding.Kind switch
             {
                 RawInputKind.Button => binding.Direction == 0,
@@ -166,41 +166,41 @@ public static class ControllerProfileSerializer
                 RawInputKind.Axis => binding.Direction is -1 or 1,
                 _ => false,
             };
-            if (!directionOk) throw Invalid("direção");
-            if (!inputs.Add(binding)) throw new ControllerProfileException("Perfil inválido: a mesma entrada está ligada a dois controles.");
+            if (!directionOk) throw Invalid("direction");
+            if (!inputs.Add(binding)) throw new ControllerProfileException("Invalid profile: the same input is bound to two controls.");
         }
         foreach (var required in MappingTargets.Required)
             if (!profile.Bindings.ContainsKey(required))
-                throw new ControllerProfileException("Perfil incompleto: faltam direções, confirmar ou voltar.");
+                throw new ControllerProfileException("Incomplete profile: missing directions, confirm, or back.");
     }
 
     private static ControllerProfile ReadProfile(JsonElement root)
     {
-        var props = Object(root, "perfil", ["format", "schemaVersion", "name", "match", "axes", "bindings"], ["format", "schemaVersion", "name", "match", "bindings"]);
-        if (props["format"].GetString() != Format) throw new ControllerProfileException("Não é um perfil de controle do ControlFS.");
-        var version = Int(props["schemaVersion"], "versão", 1, int.MaxValue);
-        if (version > ControllerProfile.CurrentSchemaVersion) throw new ControllerProfileException("Perfil criado por uma versão mais nova do ControlFS.");
-        var name = props["name"].GetString() ?? throw Invalid("nome");
+        var props = Object(root, "profile", ["format", "schemaVersion", "name", "match", "axes", "bindings"], ["format", "schemaVersion", "name", "match", "bindings"]);
+        if (props["format"].GetString() != Format) throw new ControllerProfileException("Not a ControlFS controller profile.");
+        var version = Int(props["schemaVersion"], "version", 1, int.MaxValue);
+        if (version > ControllerProfile.CurrentSchemaVersion) throw new ControllerProfileException("Profile was created by a newer version of ControlFS.");
+        var name = props["name"].GetString() ?? throw Invalid("name");
 
-        var m = Object(props["match"], "identificação", ["guid", "vendorId", "productId"], ["guid", "vendorId", "productId"]);
+        var m = Object(props["match"], "match", ["guid", "vendorId", "productId"], ["guid", "vendorId", "productId"]);
         var match = new ControllerMatch(m["guid"].GetString() ?? throw Invalid("GUID"), (ushort)Int(m["vendorId"], "vendor", 0, ushort.MaxValue), (ushort)Int(m["productId"], "product", 0, ushort.MaxValue));
 
         var axes = new List<AxisCalibration>();
         if (props.TryGetValue("axes", out var axesElement))
-            foreach (var item in Items(axesElement, "eixos"))
+            foreach (var item in Items(axesElement, "axes"))
             {
-                var a = Object(item, "eixo", ["index", "neutral", "deadzone"], ["index", "neutral", "deadzone"]);
-                axes.Add(new AxisCalibration(Int(a["index"], "eixo", 0, MaxRawIndex), Number(a["neutral"], "neutro"), Number(a["deadzone"], "zona morta")));
+                var a = Object(item, "axis", ["index", "neutral", "deadzone"], ["index", "neutral", "deadzone"]);
+                axes.Add(new AxisCalibration(Int(a["index"], "axis", 0, MaxRawIndex), Number(a["neutral"], "neutral"), Number(a["deadzone"], "deadzone")));
             }
 
         var bindings = new Dictionary<PhysicalControl, RawBinding>();
-        foreach (var item in Items(props["bindings"], "ligações"))
+        foreach (var item in Items(props["bindings"], "bindings"))
         {
-            var b = Object(item, "ligação", ["control", "kind", "index", "direction"], ["control", "kind", "index", "direction"]);
-            if (!ControlNames.TryGetValue(b["control"].GetString() ?? string.Empty, out var control)) throw Invalid("controle");
-            if (!KindNames.TryGetValue(b["kind"].GetString() ?? string.Empty, out var kind)) throw Invalid("tipo de entrada");
-            if (!bindings.TryAdd(control, new RawBinding(kind, Int(b["index"], "índice", 0, MaxRawIndex), Int(b["direction"], "direção", -8, 8))))
-                throw new ControllerProfileException("Perfil inválido: um controle aparece duas vezes.");
+            var b = Object(item, "binding", ["control", "kind", "index", "direction"], ["control", "kind", "index", "direction"]);
+            if (!ControlNames.TryGetValue(b["control"].GetString() ?? string.Empty, out var control)) throw Invalid("control");
+            if (!KindNames.TryGetValue(b["kind"].GetString() ?? string.Empty, out var kind)) throw Invalid("input kind");
+            if (!bindings.TryAdd(control, new RawBinding(kind, Int(b["index"], "index", 0, MaxRawIndex), Int(b["direction"], "direction", -8, 8))))
+                throw new ControllerProfileException("Invalid profile: a control appears twice.");
         }
 
         var profile = new ControllerProfile(name, match, bindings, axes) { SchemaVersion = version };
@@ -212,7 +212,7 @@ public static class ControllerProfileSerializer
     {
         if (match.DeviceGuid.Length != 0 && (match.DeviceGuid.Length != 32 || !match.DeviceGuid.All(char.IsAsciiHexDigit))) throw Invalid("GUID");
         if (match.DeviceGuid.Length == 0 && (match.VendorId == 0 || match.ProductId == 0))
-            throw new ControllerProfileException("Perfil sem identificação do controle (GUID ou vendor/product).");
+            throw new ControllerProfileException("Profile is missing controller identification (GUID or vendor/product).");
     }
 
     private static Dictionary<string, JsonElement> Object(JsonElement element, string what, string[] allowed, string[] required)
@@ -222,12 +222,12 @@ public static class ControllerProfileSerializer
         foreach (var property in element.EnumerateObject())
         {
             if (!allowed.Contains(property.Name, StringComparer.Ordinal))
-                throw new ControllerProfileException($"Perfil inválido: campo desconhecido \"{Short(property.Name)}\".");
+                throw new ControllerProfileException($"Invalid profile: unknown field \"{Short(property.Name)}\".");
             if (!result.TryAdd(property.Name, property.Value))
-                throw new ControllerProfileException($"Perfil inválido: campo repetido \"{Short(property.Name)}\".");
+                throw new ControllerProfileException($"Invalid profile: duplicate field \"{Short(property.Name)}\".");
         }
         foreach (var name in required)
-            if (!result.ContainsKey(name)) throw new ControllerProfileException($"Perfil inválido: falta \"{name}\".");
+            if (!result.ContainsKey(name)) throw new ControllerProfileException($"Invalid profile: missing \"{name}\".");
         return result;
     }
 
@@ -252,5 +252,5 @@ public static class ControllerProfileSerializer
     private static string Short(string text) => text.Length <= 24 ? text : text[..24] + "…";
 
     private static ControllerProfileException Invalid(string what) =>
-        new(string.Create(CultureInfo.InvariantCulture, $"Perfil inválido: {what} fora do formato esperado."));
+        new(string.Create(CultureInfo.InvariantCulture, $"Invalid profile: {what} is not in the expected format."));
 }

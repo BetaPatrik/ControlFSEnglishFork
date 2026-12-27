@@ -42,9 +42,9 @@ public readonly record struct RawBinding(RawInputKind Kind, int Index, int Direc
 {
     public string Describe() => Kind switch
     {
-        RawInputKind.Button => $"botão {Index + 1}",
-        RawInputKind.Hat => $"direcional {Index + 1} {Direction switch { HatDirections.Up => "↑", HatDirections.Down => "↓", HatDirections.Left => "←", _ => "→" }}",
-        _ => $"eixo {Index + 1} {(Direction < 0 ? "−" : "+")}",
+        RawInputKind.Button => $"button {Index + 1}",
+        RawInputKind.Hat => $"d-pad {Index + 1} {Direction switch { HatDirections.Up => "↑", HatDirections.Down => "↓", HatDirections.Left => "←", _ => "→" }}",
+        _ => $"axis {Index + 1} {(Direction < 0 ? "−" : "+")}",
     };
 }
 

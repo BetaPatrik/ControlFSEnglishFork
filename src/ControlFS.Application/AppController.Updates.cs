@@ -44,10 +44,10 @@ public sealed partial class AppController
 
     private string UpdateMenuLabel => UpdateState switch
     {
-        UpdateState.Ready => $"Atualização {ReadyUpdate!.Manifest.Version} pronta",
-        UpdateState.Downloading => "Atualizações (baixando…)",
-        UpdateState.Checking => "Atualizações (verificando…)",
-        _ => "Atualizações",
+        UpdateState.Ready => $"Update {ReadyUpdate!.Manifest.Version} ready",
+        UpdateState.Downloading => "Updates (downloading…)",
+        UpdateState.Checking => "Updates (checking…)",
+        _ => "Updates",
     };
 
     /// <summary>
@@ -93,12 +93,12 @@ public sealed partial class AppController
         {
             case UpdateCheckOutcome.UpToDate:
                 UpdateState = UpdateState.UpToDate;
-                if (manual) ShowMessage("Atualizações", [("Versão atual", _updates.CurrentVersion.ToString())], "Você já está na versão mais recente.", icon: ActionIcon.Success);
+                if (manual) ShowMessage("Updates", [("Current version", _updates.CurrentVersion.ToString())], "You are already on the latest version.", icon: ActionIcon.Success);
                 break;
             case UpdateCheckOutcome.Failed:
                 UpdateState = UpdateState.Failed;
                 UpdateMessage = result.Message;
-                if (manual) ShowMessage("Não foi possível verificar atualizações", [("Motivo", result.Message ?? "desconhecido")], icon: ActionIcon.Error);
+                if (manual) ShowMessage("Could not check for updates", [("Reason", result.Message ?? "unknown")], icon: ActionIcon.Error);
                 break;
             case UpdateCheckOutcome.UpdateAvailable:
                 AvailableUpdate = result.Manifest;
@@ -107,8 +107,8 @@ public sealed partial class AppController
                 {
                     UpdateState = UpdateState.AvailableManual;
                     if (manual || TopModal is null)
-                        ShowMessage($"Nova versão {result.Manifest!.Version}", [("Versão atual", _updates.CurrentVersion.ToString()), ("Página", result.Manifest.ReleasePageUrl)],
-                            "No modo portátil a atualização é manual: baixe o novo pacote na página da versão. Com o instalador, o ControlFS se atualiza sozinho.", icon: ActionIcon.Update);
+                        ShowMessage($"New version {result.Manifest!.Version}", [("Current version", _updates.CurrentVersion.ToString()), ("Page", result.Manifest.ReleasePageUrl)],
+                            "In portable mode, updates are manual: download the new package from the release page. With the installer, ControlFS updates automatically.", icon: ActionIcon.Update);
                 }
                 break;
         }
@@ -127,25 +127,25 @@ public sealed partial class AppController
             {
                 UpdateSettings(s => s with { LastAutoInstallAttempt = manifest.Version.ToString() });
                 // Logo depois de abrir, sem nada em andamento e sem o usuário ter começado a usar: instala e reabre já na versão nova.
-                StatusMessage = $"Atualizando para {manifest.Version}…";
+                StatusMessage = $"Updating to {manifest.Version}…";
                 InstallUpdateNow();
                 if (_installerLaunched) return;
             }
             // Não interrompe o usuário no meio de um diálogo ou de uma operação de disco.
             if (manual || (TopModal is null && Operations.ActiveCount == 0)) ShowUpdateReady();
-            else StatusMessage = $"Atualização {manifest.Version} pronta. Abra o menu para instalar.";
+            else StatusMessage = $"Update {manifest.Version} ready. Open the menu to install.";
         }
         catch (UpdateException ex)
         {
             UpdateState = UpdateState.Failed;
             UpdateMessage = ex.Message;
-            if (manual) ShowMessage("Falha ao baixar a atualização", [("Motivo", ex.Message)], icon: ActionIcon.Error);
+            if (manual) ShowMessage("Failed to download update", [("Reason", ex.Message)], icon: ActionIcon.Error);
         }
         catch (IOException ex)
         {
             UpdateState = UpdateState.Failed;
-            UpdateMessage = "Não foi possível gravar a atualização no disco.";
-            if (manual) ShowError("Falha ao baixar a atualização", [], ex, "Baixar atualização");
+            UpdateMessage = "Could not write the update to disk.";
+            if (manual) ShowError("Failed to download update", [], ex, "Download update");
         }
     }
 
@@ -160,16 +160,16 @@ public sealed partial class AppController
     private void ShowUpdateReady()
     {
         if (ReadyUpdate is not { } ready) return;
-        var dialog = new DialogModal($"Atualização {ready.Manifest.Version} pronta",
+        var dialog = new DialogModal($"Update {ready.Manifest.Version} ready",
         [
-            ("Versão atual", _updates!.CurrentVersion.ToString()),
-            ("Nova versão", ready.Manifest.Version + (ready.Manifest.Version.IsPrerelease ? " (pré-lançamento)" : string.Empty)),
-            ("Verificação", "assinatura do manifesto e SHA-256 conferidos"),
-            ("Notas", ready.Manifest.ReleasePageUrl),
+            ("Current version", _updates!.CurrentVersion.ToString()),
+            ("New version", ready.Manifest.Version + (ready.Manifest.Version.IsPrerelease ? " (prerelease)" : string.Empty)),
+            ("Verification", "manifest signature and SHA-256 verified"),
+            ("Notes", ready.Manifest.ReleasePageUrl),
         ])
-        { Message = Operations.ActiveCount > 0 ? "Há operações em andamento: a instalação fica para quando terminarem." : null, Icon = ActionIcon.Update };
-        var later = new DialogOption(Settings.InstallUpdatesOnExit ? "Depois (instalar ao sair)" : "Depois", DialogOptionKind.Safe, () => CloseModal(dialog), icon: ActionIcon.Close);
-        dialog.Options.Add(new DialogOption("Instalar e reiniciar", DialogOptionKind.Primary, () =>
+        { Message = Operations.ActiveCount > 0 ? "Operations are in progress: installation will wait until they finish." : null, Icon = ActionIcon.Update };
+        var later = new DialogOption(Settings.InstallUpdatesOnExit ? "Later (install on exit)" : "Later", DialogOptionKind.Safe, () => CloseModal(dialog), icon: ActionIcon.Close);
+        dialog.Options.Add(new DialogOption("Install and restart", DialogOptionKind.Primary, () =>
         {
             CloseModal(dialog);
             InstallUpdateNow();
@@ -184,7 +184,7 @@ public sealed partial class AppController
         if (ReadyUpdate is not { } ready || _updates is null) return;
         if (Operations.ActiveCount > 0)
         {
-            ShowMessage("Aguarde as operações", [("Em andamento", Operations.ActiveCount.ToString())], "A atualização será oferecida de novo quando as operações terminarem.", icon: ActionIcon.Warning);
+            ShowMessage("Wait for operations", [("In progress", Operations.ActiveCount.ToString())], "The update will be offered again when the operations finish.", icon: ActionIcon.Warning);
             return;
         }
         try
@@ -195,7 +195,7 @@ public sealed partial class AppController
         }
         catch (Exception ex) when (ex is UpdateException or IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
         {
-            ShowError("Não foi possível instalar a atualização", [], ex, "Instalar atualização");
+            ShowError("Could not install update", [], ex, "Install update");
         }
     }
 
@@ -226,24 +226,24 @@ public sealed partial class AppController
         var busy = UpdateState is UpdateState.Checking or UpdateState.Downloading;
         var items = new List<MenuItem>();
         if (ReadyUpdate is { } ready)
-            items.Add(new MenuItem($"Instalar {ready.Manifest.Version} e reiniciar", InstallUpdateNow,
-                Operations.ActiveCount > 0 ? "Aguarde as operações em andamento terminarem." : null, Icon: ActionIcon.Update));
-        items.Add(new MenuItem("Verificar agora", () => Track(CheckForUpdatesNowAsync()),
-            busy ? "Já verificando ou baixando." : ReadyUpdate is not null ? "Uma atualização já está pronta." : null,
-            Detail: $"Versão atual {_updates.CurrentVersion}" + (Settings.LastUpdateCheck is { } last ? $" · última verificação {last.LocalDateTime:g}" : string.Empty), Icon: ActionIcon.Refresh));
-        items.Add(new MenuItem($"Verificar automaticamente: {(Settings.AutoCheckUpdates ? "sim" : "não")}",
+            items.Add(new MenuItem($"Install {ready.Manifest.Version} and restart", InstallUpdateNow,
+                Operations.ActiveCount > 0 ? "Wait for running operations to finish." : null, Icon: ActionIcon.Update));
+        items.Add(new MenuItem("Check now", () => Track(CheckForUpdatesNowAsync()),
+            busy ? "Already checking or downloading." : ReadyUpdate is not null ? "An update is already ready." : null,
+            Detail: $"Current version {_updates.CurrentVersion}" + (Settings.LastUpdateCheck is { } last ? $" · last checked {last.LocalDateTime:g}" : string.Empty), Icon: ActionIcon.Refresh));
+        items.Add(new MenuItem($"Check automatically: {(Settings.AutoCheckUpdates ? "yes" : "no")}",
             () => UpdateSettings(s => s with { AutoCheckUpdates = !s.AutoCheckUpdates }),
-            Detail: "Uma consulta às releases do GitHub a cada vez que o app abre; nenhum dado pessoal é enviado.", Icon: ActionIcon.Operations));
-        items.Add(new MenuItem($"Atualizar sozinho ao abrir: {(Settings.AutoInstallUpdates ? "sim" : "não")}",
+            Detail: "One check against GitHub releases each time the app starts; no personal data is sent.", Icon: ActionIcon.Operations));
+        items.Add(new MenuItem($"Auto-update on launch: {(Settings.AutoInstallUpdates ? "yes" : "no")}",
             () => UpdateSettings(s => s with { AutoInstallUpdates = !s.AutoInstallUpdates }),
-            _updates.IsInstalled ? null : "Somente na versão instalada; a portátil é atualizada manualmente.",
-            Detail: "Ao abrir, se há versão nova (verificada), o ControlFS instala e reabre sozinho, desde que você ainda não tenha começado a usar e nada esteja em andamento.", Icon: ActionIcon.Update));
-        items.Add(new MenuItem($"Instalar ao sair: {(Settings.InstallUpdatesOnExit ? "sim" : "não")}",
+            _updates.IsInstalled ? null : "Installed version only; the portable version is updated manually.",
+            Detail: "On launch, if a new verified version is available, ControlFS installs and restarts automatically, as long as you haven't started using it and nothing is running.", Icon: ActionIcon.Update));
+        items.Add(new MenuItem($"Install on exit: {(Settings.InstallUpdatesOnExit ? "yes" : "no")}",
             () => UpdateSettings(s => s with { InstallUpdatesOnExit = !s.InstallUpdatesOnExit }),
-            _updates.IsInstalled ? null : "Somente na versão instalada; a portátil é atualizada manualmente.", Icon: ActionIcon.Exit));
-        items.Add(new MenuItem($"Versões de pré-lançamento: {(Settings.IncludePrereleases is null ? $"automático ({(IncludePrereleases ? "sim" : "não")})" : Settings.IncludePrereleases.Value ? "sim" : "não")}",
+            _updates.IsInstalled ? null : "Installed version only; the portable version is updated manually.", Icon: ActionIcon.Exit));
+        items.Add(new MenuItem($"Prerelease versions: {(Settings.IncludePrereleases is null ? $"auto ({(IncludePrereleases ? "yes" : "no")})" : Settings.IncludePrereleases.Value ? "yes" : "no")}",
             () => UpdateSettings(s => s with { IncludePrereleases = s.IncludePrereleases switch { null => true, true => false, false => null } }), Icon: ActionIcon.Labels));
-        if (UpdateMessage is { } message) items.Add(new MenuItem("Último erro: " + message, null, message, Icon: ActionIcon.Error));
-        PushModal(new MenuModal("Atualizações", items) { Icon = ActionIcon.Update });
+        if (UpdateMessage is { } message) items.Add(new MenuItem("Last error: " + message, null, message, Icon: ActionIcon.Error));
+        PushModal(new MenuModal("Updates", items) { Icon = ActionIcon.Update });
     }
 }

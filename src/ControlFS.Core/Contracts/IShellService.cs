@@ -23,7 +23,7 @@ public interface IShellService
     /// nunca texto de arquivos ou da rede.
     /// </summary>
     /// <exception cref="ShellException"/>
-    void OpenLink(Uri url) => throw new ShellException("Não disponível nesta compilação.");
+    void OpenLink(Uri url) => throw new ShellException("Not available in this build.");
 }
 
 public sealed class ShellException(string message, Exception? inner = null) : Exception(message, inner);

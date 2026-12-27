@@ -23,10 +23,10 @@ public sealed class BclTarEngine : IArchiveEngine
 
     public IArchiveReadSession Open(string archivePath, ArchiveFormat format, string? password, ExtractionLimits limits, CancellationToken cancellationToken)
     {
-        if (!Supports(format)) throw new ArchiveAccessException(OperationErrorKind.UnsupportedFormat, "Formato não suportado por este motor.");
+        if (!Supports(format)) throw new ArchiveAccessException(OperationErrorKind.UnsupportedFormat, "Format not supported by this engine.");
         // Um TAR dividido não diz onde termina: ler só uma parte daria uma extração "completa" pela metade.
         if (VolumeSet.Find(archivePath) is { IsMultiPart: true })
-            throw new ArchiveAccessException(OperationErrorKind.UnsupportedFormat, "TAR e TAR.GZ divididos em volumes não são suportados: junte as partes antes.");
+            throw new ArchiveAccessException(OperationErrorKind.UnsupportedFormat, "Split TAR and TAR.GZ volumes are not supported: join the parts first.");
         try
         {
             var entries = new List<ArchiveEntry>();
@@ -38,8 +38,8 @@ public sealed class BclTarEngine : IArchiveEngine
             var info = SharpCompressEngine.BuildInfo(archivePath, format, entries, solid: format == ArchiveFormat.TarGZip);
             info = info with
             {
-                Limitations = [.. info.Limitations, "TAR não guarda CRC por entrada; a integridade não é verificada.",
-                    .. format == ArchiveFormat.TarGZip ? new[] { "TAR.GZ é lido em sequência: listar exige descomprimir o arquivo inteiro." } : []],
+                Limitations = [.. info.Limitations, "TAR does not store a per-entry CRC; integrity is not verified.",
+                    .. format == ArchiveFormat.TarGZip ? new[] { "TAR.GZ is read sequentially: listing requires decompressing the entire archive." } : []],
             };
             return new Session(archivePath, format, info);
         }
@@ -47,7 +47,7 @@ public sealed class BclTarEngine : IArchiveEngine
         {
             var (kind, message) = ErrorMapper.Map(ex);
             throw new ArchiveAccessException(kind is OperationErrorKind.Unknown ? OperationErrorKind.Corrupt : kind,
-                kind is OperationErrorKind.Unknown ? "Arquivo TAR corrompido ou em formato não reconhecido." : message, ex);
+                kind is OperationErrorKind.Unknown ? "Corrupt TAR archive or unrecognized format." : message, ex);
         }
     }
 
@@ -88,7 +88,7 @@ public sealed class BclTarEngine : IArchiveEngine
             foreach (var (entry, source) in Read(path, format, cancellationToken))
             {
                 if (entry.Index >= Info.Entries.Count || !string.Equals(entry.RawKey, Info.Entries[entry.Index].RawKey, StringComparison.Ordinal))
-                    throw new ArchiveAccessException(OperationErrorKind.Corrupt, "O conteúdo do arquivo mudou desde a listagem.");
+                    throw new ArchiveAccessException(OperationErrorKind.Corrupt, "The archive contents changed since listing.");
                 if (!wanted.Contains(entry.Index)) continue;
                 yield return (Info.Entries[entry.Index], () => source.DataStream ?? Stream.Null);
             }

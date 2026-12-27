@@ -30,14 +30,14 @@ public sealed partial class AppController
         else
         {
             UpdateSettings(s => s with { FullScreen = !s.FullScreen });
-            StatusMessage = Settings.FullScreen ? "Tela cheia. F11 ou Menu → Sair da tela cheia volta à janela." : "Tela cheia desligada.";
+            StatusMessage = Settings.FullScreen ? "Full screen. Press F11 or Menu → Exit full screen to return to a window." : "Full screen turned off.";
         }
         RaiseChanged();
     }
 
     private MenuItem FullScreenTile() => Settings.FullScreen
-        ? new("Sair da tela cheia", ToggleFullScreen, Detail: "Volta à janela com minimizar, maximizar e fechar. Também F11.", Icon: ActionIcon.ExitFullScreen,
-            Placement: MenuPlacement.Quick, ShortLabel: "Janela")
-        : new("Tela cheia", ToggleFullScreen, Detail: "Ocupa a tela inteira, sem a barra do Windows. Também F11.", Icon: ActionIcon.FullScreen,
+        ? new("Exit full screen", ToggleFullScreen, Detail: "Return to a window with minimize, maximize, and close. Also F11.", Icon: ActionIcon.ExitFullScreen,
+            Placement: MenuPlacement.Quick, ShortLabel: "Window")
+        : new("Full screen", ToggleFullScreen, Detail: "Fill the entire screen without the Windows taskbar. Also F11.", Icon: ActionIcon.FullScreen,
             Placement: MenuPlacement.Quick);
 }

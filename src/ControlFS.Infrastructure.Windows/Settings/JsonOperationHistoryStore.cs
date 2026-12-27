@@ -31,12 +31,12 @@ public sealed class JsonOperationHistoryStore(string dataDirectory) : IOperation
         if (!File.Exists(FilePath)) return new([], null);
         try
         {
-            if (new FileInfo(FilePath).Length > MaxBytes) throw new InvalidDataException("Histórico grande demais.");
-            var document = JsonSerializer.Deserialize<Document>(File.ReadAllText(FilePath), Options) ?? throw new InvalidDataException("Vazio.");
+            if (new FileInfo(FilePath).Length > MaxBytes) throw new InvalidDataException("History is too large.");
+            var document = JsonSerializer.Deserialize<Document>(File.ReadAllText(FilePath), Options) ?? throw new InvalidDataException("Empty.");
             if (document.SchemaVersion > CurrentSchemaVersion)
             {
                 _readOnly = true;
-                return new([], "Histórico de operações criado por versão mais nova; ele não será alterado nesta sessão.");
+                return new([], "Operation history was created by a newer version; it will not be modified in this session.");
             }
             return new(document.Entries ?? [], null);
         }
@@ -44,7 +44,7 @@ public sealed class JsonOperationHistoryStore(string dataDirectory) : IOperation
         {
             var backup = FilePath + $".corrupt-{DateTime.UtcNow:yyyyMMddHHmmss}";
             try { File.Move(FilePath, backup); } catch (IOException) { }
-            return new([], $"Histórico de operações corrompido foi preservado em {Path.GetFileName(backup)} e recomeçou vazio.");
+            return new([], $"Corrupted operation history was preserved at {Path.GetFileName(backup)} and restarted empty.");
         }
     }
 

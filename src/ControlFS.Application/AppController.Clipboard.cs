@@ -28,15 +28,15 @@ public sealed partial class AppController
         Clipboard = new FileClipboard(kind, paths, here.FullPath);
         pane.List.ClearSelection();
         StatusMessage = kind == FileOperationKind.Move
-            ? $"{Plural.Of(paths.Count, "item", "itens")} {Plural.Word(paths.Count, "recortado", "recortados")}. Vá até o destino e use Colar (menu de ações)."
-            : $"{Plural.Of(paths.Count, "item", "itens")} {Plural.Word(paths.Count, "copiado", "copiados")}. Vá até o destino e use Colar (menu de ações).";
+            ? $"{Plural.Of(paths.Count, "item", "items")} cut. Go to the destination and use Paste (Actions menu)."
+            : $"{Plural.Of(paths.Count, "item", "items")} copied. Go to the destination and use Paste (Actions menu).";
     }
 
     private string? PasteUnavailable(PaneState pane) =>
-        FileOpsUnavailable ?? (Clipboard is null ? "Nada para colar: use Copiar ou Recortar primeiro." :
-            pane.Location is not PhysicalLocation ? "Abra uma pasta do disco para colar." : null);
+        FileOpsUnavailable ?? (Clipboard is null ? "Nothing to paste: use Copy or Cut first." :
+            pane.Location is not PhysicalLocation ? "Open a folder on disk to paste." : null);
 
-    private string PasteLabel => Clipboard is { } c ? $"Colar {Plural.Of(c.Paths.Count, "item", "itens")}{(c.IsCut ? " (mover)" : string.Empty)}" : "Colar";
+    private string PasteLabel => Clipboard is { } c ? $"Paste {Plural.Of(c.Paths.Count, "item", "items")}{(c.IsCut ? " (move)" : string.Empty)}" : "Paste";
 
     internal void Paste(PaneState pane)
     {
@@ -45,7 +45,7 @@ public sealed partial class AppController
         if (existing.Count == 0)
         {
             Clipboard = null;
-            ShowMessage("Nada para colar", [], "Os itens copiados ou recortados não existem mais.", icon: ActionIcon.Warning);
+            ShowMessage("Nothing to paste", [], "The copied or cut items no longer exist.", icon: ActionIcon.Warning);
             return;
         }
         ConfirmTransfer(clip.Kind, existing, here.FullPath, clip.SourceFolder);

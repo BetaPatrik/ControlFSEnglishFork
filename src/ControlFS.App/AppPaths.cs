@@ -28,7 +28,7 @@ internal static class AppPaths
         else
         {
             DataDirectory = local;
-            Notice = $"A pasta do ControlFS não permite gravação; preferências e logs ficam em {local}.";
+            Notice = $"The ControlFS folder is not writable; preferences and logs are stored in {local}.";
         }
     }
 

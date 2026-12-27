@@ -62,7 +62,7 @@ public static partial class ModalView
         var progress = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Theme.SpaceS, VerticalAlignment = VerticalAlignment.Center };
         progress.Children.Add(new TextBlock
         {
-            Text = $"Passo {modal.StepIndex + 1} de {modal.StepCount}",
+            Text = $"Step {modal.StepIndex + 1} of {modal.StepCount}",
             FontSize = Theme.FontBody,
             Foreground = Theme.TextMuted,
             VerticalAlignment = VerticalAlignment.Center,
@@ -81,7 +81,7 @@ public static partial class ModalView
                 VerticalAlignment = VerticalAlignment.Center,
             });
         }
-        AutomationProperties.SetName(progress, $"Passo {modal.StepIndex + 1} de {modal.StepCount}");
+        AutomationProperties.SetName(progress, $"Step {modal.StepIndex + 1} of {modal.StepCount}");
         Grid.SetColumn(progress, 1);
         top.Children.Add(progress);
         root.Children.Add(top);
@@ -218,9 +218,9 @@ public static partial class ModalView
         }
         else if (modal.Step == OnboardingStep.Welcome)
         {
-            content.Children.Add(Feature(ActionIcon.Controller, "Feito para o controle", "Xbox, PlayStation, Nintendo e genéricos; teclado e mouse também funcionam.", compact));
-            content.Children.Add(Feature(ActionIcon.Extract, "Extrator embutido", "ZIP, 7z, RAR e mais; nada é gravado fora da pasta de destino.", compact));
-            content.Children.Add(Feature(ActionIcon.Password, "Tudo local", "Sem conta e sem telemetria.", compact));
+            content.Children.Add(Feature(ActionIcon.Controller, "Built for controllers", "Xbox, PlayStation, Nintendo, and generic; keyboard and mouse also work.", compact));
+            content.Children.Add(Feature(ActionIcon.Extract, "Built-in extractor", "ZIP, 7z, RAR, and more; nothing is written outside the destination folder.", compact));
+            content.Children.Add(Feature(ActionIcon.Password, "All local", "No account and no telemetry.", compact));
         }
         // Folga dos lados: a opção em foco cresce um pouco (a mesma escala dos modais) e não pode encostar na borda.
         var inset = Theme.Scaled(10);

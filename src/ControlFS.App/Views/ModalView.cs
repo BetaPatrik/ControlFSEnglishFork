@@ -512,7 +512,7 @@ public static partial class ModalView
             row.RenderTransform = new ScaleTransform { ScaleX = Theme.ModalFocusScale, ScaleY = Theme.ModalFocusScale };
             KeepInView(row);
         }
-        AutomationProperties.SetName(row, label + (enabled ? string.Empty : ", indisponível") + (destructive ? ", ação perigosa" : string.Empty) + (!destructive && trailing is { Length: > 0 } ? ", " + trailing : string.Empty));
+        AutomationProperties.SetName(row, label + (enabled ? string.Empty : ", unavailable") + (destructive ? ", destructive action" : string.Empty) + (!destructive && trailing is { Length: > 0 } ? ", " + trailing : string.Empty));
         row.Tapped += (_, _) => onTap();
         Hover.Attach(row, active: !focused && enabled, Theme.HoverWash);
         return row;
@@ -641,7 +641,7 @@ public static partial class ModalView
             i = grid.End;
         }
         if (menu.Items.Count == 0)
-            stack.Children.Add(new TextBlock { Text = "Nenhuma opção.", FontSize = Theme.FontBody, Foreground = Theme.TextMuted });
+            stack.Children.Add(new TextBlock { Text = "No options.", FontSize = Theme.FontBody, Foreground = Theme.TextMuted });
 
         // Descrição fixa da opção em foco (#227): a altura já é a da descrição mais longa; uma linha, no mínimo, se houver alguma.
         var lineHeight = Math.Ceiling(Theme.FontCaption * 1.4);
@@ -771,7 +771,7 @@ public static partial class ModalView
             tile.RenderTransform = new ScaleTransform { ScaleX = 1.05, ScaleY = 1.05 };
             KeepInView(tile);
         }
-        AutomationProperties.SetName(tile, item.Label + (enabled ? string.Empty : ", indisponível") + (destructive ? ", ação perigosa" : string.Empty));
+        AutomationProperties.SetName(tile, item.Label + (enabled ? string.Empty : ", unavailable") + (destructive ? ", destructive action" : string.Empty));
         if (menu.IconGrid) ToolTipService.SetToolTip(tile, item.Label); // nome e valor também para o mouse
         tile.Tapped += (_, _) => app.PointerChooseModalOption(index);
         Hover.Attach(tile, active: !focused && enabled, Theme.HoverInset);
@@ -861,7 +861,7 @@ public static partial class ModalView
         };
         Grid.SetColumn(percent, 1);
         grid.Children.Add(percent);
-        AutomationProperties.SetName(grid, percent.Text + " concluído");
+        AutomationProperties.SetName(grid, percent.Text + " completed");
         return grid;
     }
 
@@ -893,7 +893,7 @@ public static partial class ModalView
             UseLayoutRounding = true,
             Child = path,
         };
-        AutomationProperties.SetName(code, "QR Code para conectar o celular");
+        AutomationProperties.SetName(code, "QR Code to connect phone");
         return code;
     }
 
@@ -942,7 +942,7 @@ public static partial class ModalView
         if (promo.Cards.Count == 0)
         {
             // Catálogo vazio: nada quebrado na tela, só o aviso e Fechar.
-            stack.Children.Add(new TextBlock { Text = "Nenhum aplicativo da equipe por enquanto. Volte mais tarde.", FontSize = Theme.FontBody, Foreground = Theme.TextMuted, TextWrapping = TextWrapping.Wrap });
+            stack.Children.Add(new TextBlock { Text = "No team apps available right now. Check back later.", FontSize = Theme.FontBody, Foreground = Theme.TextMuted, TextWrapping = TextWrapping.Wrap });
         }
         else
         {
@@ -959,7 +959,7 @@ public static partial class ModalView
             }
             stack.Children.Add(cards);
         }
-        stack.Children.Add(Row("Fechar", ActionIcons.Glyph(ActionIcon.Close), promo.CloseFocused, true, false, () => app.PointerChoosePromo(promo.Cards.Count)));
+        stack.Children.Add(Row("Close", ActionIcons.Glyph(ActionIcon.Close), promo.CloseFocused, true, false, () => app.PointerChoosePromo(promo.Cards.Count)));
         return Panel(app, Header(promo), stack, promo.Size);
     }
 
@@ -1005,12 +1005,12 @@ public static partial class ModalView
         stack.Children.Add(InfoLines(about.Lines, Theme.FontBody));
         stack.Children.Add(new TextBlock
         {
-            Text = "Este programa é software livre: você pode redistribuí-lo e/ou modificá-lo sob os termos da GNU AGPL versão 3. Ele é distribuído sem nenhuma garantia.",
+            Text = "This program is free software: you can redistribute it and/or modify it under the terms of the GNU AGPL version 3. It is distributed without any warranty.",
             FontSize = Theme.FontCaption,
             Foreground = Theme.TextMuted,
             TextWrapping = TextWrapping.Wrap,
         });
-        return Panel(app, Header(about.Title, about.Icon, "Versão " + about.Version), stack, about.Size);
+        return Panel(app, Header(about.Title, about.Icon, "Version " + about.Version), stack, about.Size);
     }
 
     // ---------- Teclado na tela ----------
@@ -1131,16 +1131,16 @@ public static partial class ModalView
             MinHeight = Theme.Space(24) + (Math.Ceiling(Theme.FontItem * 1.4) * (kb.Kind == TextFieldKind.Path ? 2 : 1)) + (2 * Theme.FocusRing.Top),
             Child = fieldText,
         };
-        var caretSpoken = kb.Length == 0 ? "campo vazio" : kb.HasSelection ? $"{kb.SelectionLength} de {kb.Length} caracteres selecionados" : caret == 0 ? "cursor no início" : caret >= kb.Length ? "cursor no fim" : $"cursor na posição {caret} de {kb.Length}";
-        AutomationProperties.SetName(field, (kb.Kind == TextFieldKind.Password ? $"Senha, {kb.Length} caracteres" : $"Texto: {kb.Text}") + ", " + caretSpoken);
+        var caretSpoken = kb.Length == 0 ? "empty field" : kb.HasSelection ? $"{kb.SelectionLength} of {kb.Length} characters selected" : caret == 0 ? "cursor at start" : caret >= kb.Length ? "cursor at end" : $"cursor at position {caret} of {kb.Length}";
+        AutomationProperties.SetName(field, (kb.Kind == TextFieldKind.Password ? $"Password, {kb.Length} characters" : $"Text: {kb.Text}") + ", " + caretSpoken);
         AnnounceCaretMove(fieldText, kb, caretSpoken); // o TextBlock tem peer de automação; o Border não
         AutomationProperties.SetName(fieldText, AutomationProperties.GetName(field));
         AutomationProperties.SetAutomationId(fieldText, KeyboardFieldId);
         stack.Children.Add(field);
 
-        var status = $"{(kb.Language == KeyboardLanguage.PortugueseBrazil ? "PT-BR" : "EN")} · {kb.Page switch { KeyboardPage.Symbols => "símbolos", KeyboardPage.Accents => "acentos", _ => "letras" }}" +
-            (kb.Shift == ShiftState.Locked ? " · MAIÚSCULAS" : kb.Shift == ShiftState.Once ? " · próxima maiúscula" : string.Empty) +
-            (modal.IsBusy ? " · aplicando…" : string.Empty);
+        var status = $"{(kb.Language == KeyboardLanguage.PortugueseBrazil ? "PT-BR" : "EN")} · {kb.Page switch { KeyboardPage.Symbols => "symbols", KeyboardPage.Accents => "accents", _ => "letters" }}" +
+            (kb.Shift == ShiftState.Locked ? " · CAPS LOCK" : kb.Shift == ShiftState.Once ? " · next uppercase" : string.Empty) +
+            (modal.IsBusy ? " · applying…" : string.Empty);
         stack.Children.Add(new TextBlock { Text = status, FontSize = Theme.FontCaption, Foreground = Theme.TextMuted });
         // Erro de validação: símbolo e texto (nunca só a cor), e o campo continua aberto para corrigir. A linha do erro fica
         // reservada mesmo sem erro: a mensagem aparecer e sumir nunca muda a altura do teclado (#227).
@@ -1183,7 +1183,7 @@ public static partial class ModalView
                         TextTrimming = TextTrimming.CharacterEllipsis,
                     },
                 };
-                AutomationProperties.SetName(chip, $"Sugestão: {suggestions[i]}");
+                AutomationProperties.SetName(chip, $"Suggestion: {suggestions[i]}");
                 if (focused) KeepInView(chip);
                 chip.Tapped += (_, _) => app.PointerPressSuggestion(index);
                 Hover.Attach(chip, active: !focused);
@@ -1238,7 +1238,7 @@ public static partial class ModalView
             KeepInView(cell);
             AutomationProperties.SetAutomationId(cell.Child, FocusedKeyId);
         }
-        AutomationProperties.SetName(cell, key.Name + (isCurrentPage ? ", página atual" : string.Empty) + (enabled ? string.Empty : ", indisponível neste campo"));
+        AutomationProperties.SetName(cell, key.Name + (isCurrentPage ? ", current page" : string.Empty) + (enabled ? string.Empty : ", unavailable in this field"));
         cell.Tapped += (_, _) => app.PointerPressKey(row, keyIndex);
         Hover.Attach(cell, active: !focused && enabled);
         Grid.SetRow(cell, r);
@@ -1259,20 +1259,20 @@ public static partial class ModalView
         switch (wizard.Phase)
         {
             case MappingPhase.Neutral:
-                headline = "Solte todos os botões e alavancas";
-                detail = "Medindo a posição de repouso de cada eixo…";
+                headline = "Release all buttons and sticks";
+                detail = "Measuring resting position of each axis…";
                 break;
             case MappingPhase.Review:
-                headline = "Teste antes de salvar";
-                detail = "O controle já funciona com este mapeamento: use as direções e confirmar para escolher. Nada foi salvo ainda." +
-                    (wizard.LastTested is { } tested ? $"\nÚltimo comando: {wizard.Targets.FirstOrDefault(t => t.Control == tested)?.Label ?? tested.ToString()}" : string.Empty);
+                headline = "Test before saving";
+                detail = "The controller already works with this mapping: use the directions and confirm to choose. Nothing has been saved yet." +
+                    (wizard.LastTested is { } tested ? $"\nLast input: {wizard.Targets.FirstOrDefault(t => t.Control == tested)?.Label ?? tested.ToString()}" : string.Empty);
                 break;
             default:
                 var target = wizard.Current!;
-                headline = wizard.Phase == MappingPhase.WaitRelease ? "Solte para continuar" : $"Aperte: {target.Label}";
-                detail = $"Passo {wizard.StepIndex + 1} de {wizard.Targets.Count}" + (target.Optional
-                    ? $" · opcional — aperte o botão de Voltar do controle (ou Enter) para pular"
-                    : wizard.StepIndex < required ? " · obrigatório" : string.Empty);
+                headline = wizard.Phase == MappingPhase.WaitRelease ? "Release to continue" : $"Press: {target.Label}";
+                detail = $"Step {wizard.StepIndex + 1} of {wizard.Targets.Count}" + (target.Optional
+                    ? $" · optional — press the Back button on the controller (or Enter) to skip"
+                    : wizard.StepIndex < required ? " · required" : string.Empty);
                 break;
         }
         // Passos e avisos ocupam lugares reservados (#227): trocar de passo, aparecer um aviso ou chegar à revisão não redimensiona o assistente.
@@ -1292,7 +1292,7 @@ public static partial class ModalView
             var label = new TextBlock { Text = (current ? "▶ " : string.Empty) + t.Label, FontSize = Theme.FontCaption, FontWeight = current ? FontWeights.SemiBold : FontWeights.Normal, Foreground = current ? Theme.Accent : Theme.TextMuted };
             var value = new TextBlock
             {
-                Text = wizard.Bindings.TryGetValue(t.Control, out var b) ? b.Describe() : i < wizard.StepIndex ? "sem botão" : "—",
+                Text = wizard.Bindings.TryGetValue(t.Control, out var b) ? b.Describe() : i < wizard.StepIndex ? "unassigned" : "—",
                 FontSize = Theme.FontCaption,
                 Foreground = wizard.LastTested == t.Control ? Theme.Accent : Theme.Text,
             };
@@ -1320,13 +1320,13 @@ public static partial class ModalView
             stack.Children.Add(new TextBlock
             {
                 MinHeight = WizardBottomHeight,
-                Text = "Teclado: Esc cancela sem salvar · ← refaz o passo anterior · Enter pula um passo opcional. Sem nenhuma entrada por 20 s, a configuração é cancelada.",
+                Text = "Keyboard: Esc cancels without saving · ← redoes previous step · Enter skips an optional step. With no input for 20 s, setup is cancelled.",
                 FontSize = Theme.FontCaption,
                 Foreground = Theme.TextMuted,
                 TextWrapping = TextWrapping.Wrap,
             });
         }
-        return Panel(app, Header($"Configurar {wizard.DeviceName}", modal.Icon, modal.Device.Name != wizard.DeviceName ? modal.Device.Name : null), stack, modal.Size);
+        return Panel(app, Header($"Configure {wizard.DeviceName}", modal.Icon, modal.Device.Name != wizard.DeviceName ? modal.Device.Name : null), stack, modal.Size);
     }
 
     /// <summary>Área de baixo do assistente: as três opções da revisão ou a dica do teclado, com o mesmo espaço (#227).</summary>
@@ -1338,8 +1338,8 @@ public static partial class ModalView
         var stack = new StackPanel { Spacing = Theme.SpaceS };
         stack.Children.Add(new TextBlock
         {
-            Text = "Aperte cada botão, direcional, analógico e gatilho: cada pressão mostra o controle físico e a ação que ele produz no ControlFS. " +
-                "Nada é executado aqui. No controle, segure Confirmar 1 s para copiar o relatório e segure Voltar 1 s para sair; no teclado, Enter copia e Esc sai.",
+            Text = "Press each button, D-pad, stick, and trigger: each press shows the physical control and the action it produces in ControlFS. " +
+                "Nothing is executed here. On a controller, hold Confirm for 1 s to copy the report and hold Back for 1 s to exit; on keyboard, Enter copies and Esc exits.",
             FontSize = Theme.FontBody,
             Foreground = Theme.TextMuted,
             TextWrapping = TextWrapping.Wrap,
@@ -1347,12 +1347,12 @@ public static partial class ModalView
 
         var devices = app.ControllerTestDevices(modal);
         var captionLine = Math.Ceiling(Theme.FontCaption * 1.4);
-        stack.Children.Add(SectionHeading($"Controles ({devices.Count})", first: false));
+        stack.Children.Add(SectionHeading($"Controllers ({devices.Count})", first: false));
         // Lugares reservados (#227): conectar um controle, a lista de pressões crescer ou um aviso aparecer não redimensiona a tela.
         var deviceList = new StackPanel { MinHeight = 2 * (captionLine + Theme.SpaceS) };
         stack.Children.Add(deviceList);
         if (devices.Count == 0)
-            deviceList.Children.Add(new TextBlock { Text = "Nenhum controle detectado. Conecte um controle (USB, Bluetooth ou receptor).", FontSize = Theme.FontBody, Foreground = Theme.TextMuted, TextWrapping = TextWrapping.Wrap });
+            deviceList.Children.Add(new TextBlock { Text = "No controller detected. Connect a controller (USB, Bluetooth, or receiver).", FontSize = Theme.FontBody, Foreground = Theme.TextMuted, TextWrapping = TextWrapping.Wrap });
         foreach (var device in devices)
         {
             var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Theme.SpaceS };
@@ -1378,7 +1378,7 @@ public static partial class ModalView
             Margin = new Thickness(0, Theme.SpaceS, 0, 0),
             Child = new TextBlock
             {
-                Text = last is null ? "Aperte um botão…" : $"#{last.Device} {AppController.DescribeInput(last, english: false)} → {last.Action?.ToString() ?? "nenhuma ação"}",
+                Text = last is null ? "Press a button…" : $"#{last.Device} {AppController.DescribeInput(last, english: true)} → {last.Action?.ToString() ?? "no action"}",
                 FontSize = Theme.FontTitle,
                 Foreground = Theme.Accent,
                 TextWrapping = TextWrapping.Wrap,
@@ -1386,10 +1386,10 @@ public static partial class ModalView
         });
         var history = new StackPanel { MinHeight = 8 * captionLine };
         foreach (var line in modal.Lines.AsEnumerable().Reverse().Skip(1).Take(8))
-            history.Children.Add(new TextBlock { Text = $"#{line.Device} {AppController.DescribeInput(line, english: false)} → {line.Action?.ToString() ?? "nenhuma ação"}", FontSize = Theme.FontCaption, Foreground = Theme.TextMuted, MaxLines = 1, TextTrimming = TextTrimming.CharacterEllipsis });
+            history.Children.Add(new TextBlock { Text = $"#{line.Device} {AppController.DescribeInput(line, english: true)} → {line.Action?.ToString() ?? "no action"}", FontSize = Theme.FontCaption, Foreground = Theme.TextMuted, MaxLines = 1, TextTrimming = TextTrimming.CharacterEllipsis });
         stack.Children.Add(history);
         stack.Children.Add(new TextBlock { Text = modal.Notice ?? string.Empty, FontSize = Theme.FontBody, Foreground = Theme.Text, TextWrapping = TextWrapping.Wrap, MinHeight = Math.Ceiling(Theme.FontBody * 1.4) });
-        stack.Children.Add(Row($"Copiar relatório ({modal.Lines.Count} pressões)", ActionIcons.Glyph(ActionIcon.Copy), false, true, false, app.CopyControllerReport));
+        stack.Children.Add(Row($"Copy report ({modal.Lines.Count} presses)", ActionIcons.Glyph(ActionIcon.Copy), false, true, false, app.CopyControllerReport));
         return Panel(app, Header(modal), stack, modal.Size);
     }
 }

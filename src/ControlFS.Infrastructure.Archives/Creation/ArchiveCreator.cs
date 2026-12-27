@@ -28,17 +28,17 @@ public static class ArchiveCreator
         var folder = Path.GetDirectoryName(destination);
         var fileName = Path.GetFileName(destination);
         if (folder is null || !Directory.Exists(folder))
-            return Fail(OperationErrorKind.DestinationUnavailable, "A pasta de destino não existe.");
+            return Fail(OperationErrorKind.DestinationUnavailable, "The destination folder does not exist.");
         var nameCheck = WindowsNameRules.ValidateComponent(fileName);
         if (!nameCheck.IsValid) return Fail(OperationErrorKind.InvalidName, nameCheck.Message);
         if (File.Exists(destination) || Directory.Exists(destination))
-            return Fail(OperationErrorKind.AlreadyExists, $"Já existe \"{fileName}\" nesta pasta.");
-        if (request.SourcePaths.Count == 0) return Fail(OperationErrorKind.Unknown, "Nada para compactar.");
+            return Fail(OperationErrorKind.AlreadyExists, $"\"{fileName}\" already exists in this folder.");
+        if (request.SourcePaths.Count == 0) return Fail(OperationErrorKind.Unknown, "Nothing to compress.");
         if (request.Format == CompressionFormat.Rar)
         {
             if (rarTool is null) return Fail(OperationErrorKind.UnsupportedFormat, RarLocator.MissingReason);
             var bases = request.SourcePaths.Select(s => Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(s)))).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-            if (bases.Count != 1 || bases[0] is null) return Fail(OperationErrorKind.PathRejected, "Para criar RAR, todos os itens precisam estar na mesma pasta.");
+            if (bases.Count != 1 || bases[0] is null) return Fail(OperationErrorKind.PathRejected, "To create a RAR archive, all items must be in the same folder.");
         }
 
         // Plano: arquivos e pastas relativos à pasta de origem comum; links nunca são seguidos.
@@ -51,13 +51,13 @@ public static class ArchiveCreator
                 var full = Path.GetFullPath(source);
                 var baseDir = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(full))!;
                 if (IsInside(destination, full))
-                    return Fail(OperationErrorKind.PathRejected, "O compactado não pode ser criado dentro de uma pasta que está sendo compactada.");
+                    return Fail(OperationErrorKind.PathRejected, "The archive cannot be created inside a folder being compressed.");
                 Collect(full, baseDir, plan, results, ct);
             }
         }
         catch (OperationCanceledException)
         {
-            return new OperationResult(OperationState.Cancelled, results, OperationErrorKind.Cancelled, "Compactação cancelada; nenhum arquivo foi criado.");
+            return new OperationResult(OperationState.Cancelled, results, OperationErrorKind.Cancelled, "Compression canceled; no file was created.");
         }
         var totalBytes = plan.Sum(p => p.Size);
         var totalFiles = plan.Count(p => !p.IsDirectory);
@@ -77,7 +77,7 @@ public static class ArchiveCreator
             {
                 progress?.Report(new OperationProgress(null, totalFiles, totalFiles, totalBytes, totalBytes));
                 if (results.Any(r => r.Outcome is ItemOutcome.Failed or ItemOutcome.Skipped) && rar.FinalState == OperationState.Completed)
-                    return rar with { FinalState = OperationState.CompletedWithWarnings, Message = "Compactado criado; alguns itens ficaram de fora (veja a lista)." };
+                    return rar with { FinalState = OperationState.CompletedWithWarnings, Message = "Archive created; some items were skipped (see list)." };
             }
             return rar;
         }
@@ -98,13 +98,13 @@ public static class ArchiveCreator
         catch (OperationCanceledException)
         {
             TryDelete(temp);
-            return new OperationResult(OperationState.Cancelled, results, OperationErrorKind.Cancelled, "Compactação cancelada; nenhum arquivo foi criado.");
+            return new OperationResult(OperationState.Cancelled, results, OperationErrorKind.Cancelled, "Compression canceled; no file was created.");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             TryDelete(temp);
             var (kind, message) = ErrorMapper.Map(ex);
-            if (File.Exists(destination) && kind == OperationErrorKind.Unknown) (kind, message) = (OperationErrorKind.AlreadyExists, $"\"{fileName}\" foi criado por outro programa enquanto compactávamos.");
+            if (File.Exists(destination) && kind == OperationErrorKind.Unknown) (kind, message) = (OperationErrorKind.AlreadyExists, $"\"{fileName}\" was created by another program while compressing.");
             return new OperationResult(OperationState.Failed, results, kind, message);
         }
         finally
@@ -115,7 +115,7 @@ public static class ArchiveCreator
         progress?.Report(new OperationProgress(null, filesDone, totalFiles, done, totalBytes));
         var warnings = results.Any(r => r.Outcome is ItemOutcome.Failed or ItemOutcome.Skipped);
         return new OperationResult(warnings ? OperationState.CompletedWithWarnings : OperationState.Completed, results,
-            Message: warnings ? "Compactado criado; alguns itens ficaram de fora (veja a lista)." : null, Destination: destination);
+            Message: warnings ? "Archive created; some items were skipped (see list)." : null, Destination: destination);
 
         void Report(string name, long bytes, bool fileFinished)
         {
@@ -133,13 +133,13 @@ public static class ArchiveCreator
         try { attrs = File.GetAttributes(full); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            results.Add(new ItemResult(Relative(baseDir, full), ItemOutcome.Failed, OperationErrorKind.AccessDenied, "Sem acesso a este item."));
+            results.Add(new ItemResult(Relative(baseDir, full), ItemOutcome.Failed, OperationErrorKind.AccessDenied, "No access to this item."));
             return;
         }
         var name = Relative(baseDir, full);
         if ((attrs & FileAttributes.ReparsePoint) != 0 || info.LinkTarget is not null)
         {
-            results.Add(new ItemResult(name, ItemOutcome.Skipped, OperationErrorKind.LinkOrSpecialBlocked, "Link ou junction: não é seguido nem incluído."));
+            results.Add(new ItemResult(name, ItemOutcome.Skipped, OperationErrorKind.LinkOrSpecialBlocked, "Link or junction: not followed or included."));
             return;
         }
         if ((attrs & FileAttributes.Directory) == 0)
@@ -152,7 +152,7 @@ public static class ArchiveCreator
         try { children = Directory.EnumerateFileSystemEntries(full).Order(StringComparer.OrdinalIgnoreCase).ToList(); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            results.Add(new ItemResult(name, ItemOutcome.Failed, OperationErrorKind.AccessDenied, "Sem acesso ao conteúdo desta pasta."));
+            results.Add(new ItemResult(name, ItemOutcome.Failed, OperationErrorKind.AccessDenied, "No access to this folder's contents."));
             return;
         }
         foreach (var child in children) Collect(child, baseDir, plan, results, ct);
@@ -182,7 +182,7 @@ public static class ArchiveCreator
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 results.Add(new ItemResult(item.EntryName, ItemOutcome.Failed, ex is UnauthorizedAccessException ? OperationErrorKind.AccessDenied : OperationErrorKind.Unknown,
-                    "Não foi possível ler (arquivo em uso ou sem permissão)."));
+                    "Could not read (file in use or access denied)."));
                 continue;
             }
             using (source)
@@ -221,7 +221,7 @@ public static class ArchiveCreator
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 results.Add(new ItemResult(item.EntryName, ItemOutcome.Failed, ex is UnauthorizedAccessException ? OperationErrorKind.AccessDenied : OperationErrorKind.Unknown,
-                    "Não foi possível ler (arquivo em uso ou sem permissão)."));
+                    "Could not read (file in use or access denied)."));
                 continue;
             }
             using (source)

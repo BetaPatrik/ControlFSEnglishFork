@@ -2,7 +2,7 @@
   <!-- Status do Git (#75), somente leitura, pela libgit2 (LibGit2Sharp): não exige o Git instalado e nunca executa
        comandos configurados no repositório (fsmonitor, filtros, hooks). Ver docs/decisions/0008. -->
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net10.0-windows</TargetFramework>
     <RootNamespace>ControlFS.Infrastructure.Git</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
@@ -10,3 +10,5 @@
     <PackageReference Include="LibGit2Sharp" />
   </ItemGroup>
 </Project>
+
+

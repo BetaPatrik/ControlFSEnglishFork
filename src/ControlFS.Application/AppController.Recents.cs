@@ -21,8 +21,8 @@ public sealed partial class AppController
     private IEnumerable<FileEntry> RecentPlace()
     {
         if (!Settings.RememberRecents || Settings.RecentFolders.Count + Settings.RecentFiles.Count == 0) yield break;
-        yield return new FileEntry(RecentPlaceId, "Recentes", EntryKind.KnownFolder,
-            Detail: $"{Plural.Of(Settings.RecentFolders.Count, "pasta", "pastas")} · {Plural.Of(Settings.RecentFiles.Count, "arquivo", "arquivos")} abertos recentemente");
+        yield return new FileEntry(RecentPlaceId, "Recents", EntryKind.KnownFolder,
+            Detail: $"{Plural.Of(Settings.RecentFolders.Count, "folder", "folders")} · {Plural.Of(Settings.RecentFiles.Count, "file", "files")} opened recently");
     }
 
     private static bool IsRecentPlace(FileEntry entry) => entry.Id == RecentPlaceId;
@@ -54,7 +54,7 @@ public sealed partial class AppController
     {
         UpdateSettings(s => s with { RecentFolders = [], RecentFiles = [] });
         RefreshPlaces();
-        StatusMessage = "Recentes apagados.";
+        StatusMessage = "Recents cleared.";
     }
 
     internal void ToggleRememberRecents()
@@ -63,7 +63,7 @@ public sealed partial class AppController
         // Desligar também apaga o que já estava guardado: nada fica registrado.
         UpdateSettings(s => remember ? s with { RememberRecents = true } : s with { RememberRecents = false, RecentFolders = [], RecentFiles = [] });
         RefreshPlaces();
-        StatusMessage = remember ? "Recentes: lembrando pastas e arquivos abertos." : "Recentes desligados e apagados.";
+        StatusMessage = remember ? "Recents: remembering opened folders and files." : "Recents turned off and cleared.";
     }
 
     private void ShowRecents()
@@ -73,17 +73,17 @@ public sealed partial class AppController
         {
             var available = SafeDirectoryExists(folder);
             items.Add(new MenuItem(FavoriteName(folder), () => OpenPhysical(folder),
-                available ? null : "A pasta não existe ou não está acessível agora.", "Pasta · " + folder, Icon: ActionIcon.Folder));
+                available ? null : "The folder does not exist or is not accessible right now.", "Folder · " + folder, Icon: ActionIcon.Folder));
         }
         foreach (var file in Settings.RecentFiles)
         {
             var folder = Path.GetDirectoryName(file);
             var available = folder is not null && SafeDirectoryExists(folder);
             items.Add(new MenuItem(Path.GetFileName(file), () => Track(OpenRecentFileAsync(file)),
-                available ? null : "A pasta do arquivo não existe ou não está acessível agora.", "Arquivo · " + file, Icon: ActionIcon.File));
+                available ? null : "The file's folder does not exist or is not accessible right now.", "File · " + file, Icon: ActionIcon.File));
         }
-        items.Add(new MenuItem("Limpar recentes", ClearRecents, Detail: "Apaga as listas deste computador.", Icon: ActionIcon.Erase));
-        PushModal(new MenuModal("Recentes", items) { Icon = ActionIcon.Recent });
+        items.Add(new MenuItem("Clear recents", ClearRecents, Detail: "Clears the lists on this computer.", Icon: ActionIcon.Erase));
+        PushModal(new MenuModal("Recents", items) { Icon = ActionIcon.Recent });
     }
 
     /// <summary>Abre a pasta do arquivo com o foco nele e o abre como Confirmar faria (compactado explora, executável pede confirmação).</summary>
@@ -100,6 +100,6 @@ public sealed partial class AppController
         if (Browser.List.Focused is { Kind: EntryKind.File, IsBlocked: false } entry && string.Equals(entry.Id, name, StringComparison.OrdinalIgnoreCase))
             OpenEntry(Browser, entry);
         else
-            SetStatus($"\"{name}\" não está mais nesta pasta.");
+            SetStatus($"\"{name}\" is no longer in this folder.");
     }
 }

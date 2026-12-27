@@ -17,7 +17,7 @@ public sealed partial class AppController
     public bool SearchIncludesSubfolders { get; private set; } = true;
 
     /// <summary>Nome do escopo da busca nas pastas principais (Início).</summary>
-    internal const string HomeSearchScope = "pastas principais";
+    internal const string HomeSearchScope = "main folders";
 
     /// <summary>
     /// Busca (Select/View, Ctrl+F): abre o teclado virtual; Concluir inicia a busca na pasta atual. Em Meu computador,
@@ -43,10 +43,10 @@ public sealed partial class AppController
                 initial = string.Empty;
                 break;
             case ThisPcLocation:
-                StatusMessage = "Escolha uma unidade e aperte Buscar para procurar nela.";
+                StatusMessage = "Choose a drive and press Search to look inside it.";
                 return;
             default:
-                StatusMessage = "A busca funciona em pastas do disco, na tela inicial e numa unidade de Meu computador.";
+                StatusMessage = "Search works in disk folders, on the home screen, and on a drive in This PC.";
                 return;
         }
         OpenSearchKeyboard(scope, initial, location => StartSearch(pane, location));
@@ -61,7 +61,7 @@ public sealed partial class AppController
         var roots = HomeSearchRoots();
         if (roots.Count == 0)
         {
-            StatusMessage = "Nenhuma pasta principal disponível para buscar.";
+            StatusMessage = "No main folders available to search.";
             return;
         }
         var scope = new SearchLocation(roots[0], string.Empty, SearchIncludesSubfolders) { Roots = roots, ScopeName = HomeSearchScope };
@@ -96,10 +96,10 @@ public sealed partial class AppController
 
     private void OpenSearchKeyboard(SearchLocation scope, string initial, Action<SearchLocation> start)
     {
-        var where = scope.ScopeName is { } name ? $"nas {name}" : $"em “{FolderName(scope.RootPath)}”";
-        var title = $"Buscar {where}" + (SearchIncludesSubfolders ? " e subpastas" : " (sem subpastas)");
+        var where = scope.ScopeName is { } name ? $"in {name}" : $"in “{FolderName(scope.RootPath)}”";
+        var title = $"Search {where}" + (SearchIncludesSubfolders ? " and subfolders" : " (no subfolders)");
         var keyboard = new VirtualKeyboard(TextFieldKind.Generic, title, initial,
-            validator: text => string.IsNullOrWhiteSpace(text) ? "Digite parte do nome." : null);
+            validator: text => string.IsNullOrWhiteSpace(text) ? "Type part of the name." : null);
         KeyboardModal? modal = null;
         modal = new KeyboardModal(keyboard, k =>
         {
@@ -193,27 +193,27 @@ public sealed partial class AppController
         var location = search.Location;
         var items = new List<MenuItem>
         {
-            new("Mostrar na pasta", entry is null ? null : () => RevealResult(pane, entry), entry is null ? "Nenhum resultado em foco." : null, Icon: ActionIcon.Reveal),
-            new("Nova busca…", () => BeginSearch(pane), Icon: ActionIcon.Search),
-            new($"Subpastas: {(location.IncludeSubfolders ? "incluídas" : "não incluídas")}", () =>
+            new("Show in folder", entry is null ? null : () => RevealResult(pane, entry), entry is null ? "No result focused." : null, Icon: ActionIcon.Reveal),
+            new("New search…", () => BeginSearch(pane), Icon: ActionIcon.Search),
+            new($"Subfolders: {(location.IncludeSubfolders ? "included" : "not included")}", () =>
             {
                 SearchIncludesSubfolders = !location.IncludeSubfolders;
                 StartSearch(pane, location with { IncludeSubfolders = SearchIncludesSubfolders });
-            }, Detail: "Alterna e busca de novo.", Icon: ActionIcon.Subfolders),
-            new($"Pastas puladas ({search.SkippedFolders.Count})", () => ShowSkippedFolders(search),
-                search.SkippedFolders.Count == 0 ? "Nenhuma pasta foi pulada." : null, Icon: ActionIcon.Warning),
+            }, Detail: "Toggles and searches again.", Icon: ActionIcon.Subfolders),
+            new($"Skipped folders ({search.SkippedFolders.Count})", () => ShowSkippedFolders(search),
+                search.SkippedFolders.Count == 0 ? "No folders were skipped." : null, Icon: ActionIcon.Warning),
         };
-        if (search.IsRunning) items.Add(new MenuItem("Cancelar busca", () => CancelSearch(search), Icon: ActionIcon.Cancel));
-        if (entry is not null) items.Add(new MenuItem("Propriedades", () => ShowProperties(entry), Icon: ActionIcon.Properties));
-        PushModal(new MenuModal(entry?.Name ?? "Busca", items) { Icon = ActionIcon.Search });
+        if (search.IsRunning) items.Add(new MenuItem("Cancel search", () => CancelSearch(search), Icon: ActionIcon.Cancel));
+        if (entry is not null) items.Add(new MenuItem("Properties", () => ShowProperties(entry), Icon: ActionIcon.Properties));
+        PushModal(new MenuModal(entry?.Name ?? "Search", items) { Icon = ActionIcon.Search });
     }
 
     private void ShowSkippedFolders(SearchState search)
     {
         const int shown = 20;
-        var lines = search.SkippedFolders.Take(shown).Select(f => ("Pasta", f)).ToList();
-        if (search.SkippedFolders.Count > shown) lines.Add(("…", $"mais {search.SkippedFolders.Count - shown}"));
-        ShowMessage("Pastas puladas na busca", lines, "Sem permissão de leitura ou indisponíveis: o conteúdo delas não foi pesquisado.", icon: ActionIcon.Warning);
+        var lines = search.SkippedFolders.Take(shown).Select(f => ("Folder", f)).ToList();
+        if (search.SkippedFolders.Count > shown) lines.Add(("…", $"{search.SkippedFolders.Count - shown} more"));
+        ShowMessage("Folders skipped during search", lines, "No read permission or unavailable: their contents were not searched.", icon: ActionIcon.Warning);
     }
 
     private static string FolderName(string path) =>

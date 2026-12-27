@@ -2,7 +2,7 @@
   <!-- Celular como controle (#223): TcpListener só na rede local privada, HTTP mínimo, WebSocket do .NET e quadros
        ChaCha20-Poly1305. Sem pacotes novos; a página do celular e a biblioteca @noble (MIT) vão embutidas. -->
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net10.0-windows</TargetFramework>
     <RootNamespace>ControlFS.Infrastructure.Remote</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
@@ -17,3 +17,5 @@
     <InternalsVisibleTo Include="ControlFS.WindowsIntegrationTests" />
   </ItemGroup>
 </Project>
+
+

@@ -18,7 +18,7 @@ public sealed partial class AppController
     private IEnumerable<FileEntry> RecycleBinPlace()
     {
         if (_recycleBin is null) yield break;
-        yield return new FileEntry(RecycleBinLocation.PlaceId, "Lixeira", EntryKind.KnownFolder, Detail: "Itens excluídos: restaurar ou excluir de vez");
+        yield return new FileEntry(RecycleBinLocation.PlaceId, "Recycle Bin", EntryKind.KnownFolder, Detail: "Deleted items: restore or permanently delete");
     }
 
     private void OpenRecycleBin() => OpenVirtual(RecycleBinLocation.Instance);
@@ -52,14 +52,14 @@ public sealed partial class AppController
         {
             var restorable = targets.Where(t => !t.IsBlocked).ToList();
             var single = targets.Count == 1;
-            items.Add(new MenuItem(single ? "Restaurar" : $"Restaurar {Plural.Of(restorable.Count, "item", "itens")}", () => Restore(pane, restorable),
-                restorable.Count == 0 ? targets[0].BlockedReason : null, single ? "Para " + OriginalPath(targets[0]) : "Cada item volta para a pasta de onde saiu.", Icon: ActionIcon.Restore));
-            items.Add(new MenuItem(single ? "Excluir permanentemente…" : $"Excluir {Plural.Of(targets.Count, "item", "itens")} permanentemente…", () => ConfirmPurge(pane, targets), Icon: ActionIcon.DeleteForever));
-            if (targets.Count == 1) items.Add(new MenuItem("Propriedades", () => ShowRecycledProperties(targets[0]), Icon: ActionIcon.Properties));
+            items.Add(new MenuItem(single ? "Restore" : $"Restore {Plural.Of(restorable.Count, "item", "items")}", () => Restore(pane, restorable),
+                restorable.Count == 0 ? targets[0].BlockedReason : null, single ? "To " + OriginalPath(targets[0]) : "Each item returns to the folder it came from.", Icon: ActionIcon.Restore));
+            items.Add(new MenuItem(single ? "Delete permanently…" : $"Delete {Plural.Of(targets.Count, "item", "items")} permanently…", () => ConfirmPurge(pane, targets), Icon: ActionIcon.DeleteForever));
+            if (targets.Count == 1) items.Add(new MenuItem("Properties", () => ShowRecycledProperties(targets[0]), Icon: ActionIcon.Properties));
         }
         items.AddRange(SelectionItems(pane));
-        items.Add(new MenuItem("Atualizar", () => Refresh(pane), Icon: ActionIcon.Refresh));
-        PushModal(new MenuModal(marked.Count > 0 ? $"{Plural.Of(marked.Count, "item", "itens")} {Plural.Word(marked.Count, "marcado", "marcados")}" : targets.Count == 1 ? targets[0].Name : "Lixeira", items) { Icon = ActionIcon.RecycleBin });
+        items.Add(new MenuItem("Refresh", () => Refresh(pane), Icon: ActionIcon.Refresh));
+        PushModal(new MenuModal(marked.Count > 0 ? $"{Plural.Of(marked.Count, "item", "items")} selected" : targets.Count == 1 ? targets[0].Name : "Recycle Bin", items) { Icon = ActionIcon.RecycleBin });
     }
 
     private static string OriginalPath(FileEntry entry) => Path.Join(entry.FoundIn, entry.Name);
@@ -68,39 +68,39 @@ public sealed partial class AppController
     {
         var lines = new List<(string, string)>
         {
-            ("Nome", entry.Name),
-            ("Local original", entry.FoundIn ?? "—"),
-            ("Tipo", entry.IsContainer ? "Pasta" : entry.Extension.Length > 0 ? $"Arquivo {entry.Extension}" : "Arquivo"),
+            ("Name", entry.Name),
+            ("Original location", entry.FoundIn ?? "—"),
+            ("Type", entry.IsContainer ? "Folder" : entry.Extension.Length > 0 ? $"{entry.Extension} file" : "File"),
         };
-        if (entry.Size is long size) lines.Add(("Tamanho", $"{FormatBytes(size)} ({size:N0} bytes)"));
-        if (entry.Modified is { } deleted) lines.Add(("Excluído em", deleted.LocalDateTime.ToString("g")));
-        if (entry.BlockedReason is { } problem) lines.Add(("Aviso", problem));
-        ShowMessage("Propriedades", lines, icon: ActionIcon.Properties);
+        if (entry.Size is long size) lines.Add(("Size", $"{FormatBytes(size)} ({size:N0} bytes)"));
+        if (entry.Modified is { } deleted) lines.Add(("Deleted on", deleted.LocalDateTime.ToString("g")));
+        if (entry.BlockedReason is { } problem) lines.Add(("Warning", problem));
+        ShowMessage("Properties", lines, icon: ActionIcon.Properties);
     }
 
     private void Restore(PaneState pane, IReadOnlyList<FileEntry> entries)
     {
         var ids = entries.Select(e => (e.Id, e.Name)).ToList();
-        Track(RunOnBinAsync(pane, ids, id => _recycleBin!.Restore(id), done => done == 1 ? "1 item restaurado para o local original." : $"{done} itens restaurados para os locais originais.",
-            "Alguns itens não foram restaurados"));
+        Track(RunOnBinAsync(pane, ids, id => _recycleBin!.Restore(id), done => done == 1 ? "1 item restored to its original location." : $"{done} items restored to their original locations.",
+            "Some items were not restored"));
     }
 
     private void ConfirmPurge(PaneState pane, IReadOnlyList<FileEntry> entries)
     {
         var names = entries.Select(e => e.Name).Take(3).ToList();
-        var itemsText = string.Join(", ", names) + (entries.Count > 3 ? $" e mais {entries.Count - 3}" : string.Empty);
-        var dialog = new DialogModal($"Excluir {Plural.Of(entries.Count, "item", "itens")} permanentemente?", [("Itens", itemsText), ("Local", "Lixeira")], sensitive: true)
+        var itemsText = string.Join(", ", names) + (entries.Count > 3 ? $" and {entries.Count - 3} more" : string.Empty);
+        var dialog = new DialogModal($"Permanently delete {Plural.Of(entries.Count, "item", "items")}?", [("Items", itemsText), ("Location", "Recycle Bin")], sensitive: true)
         {
-            Message = "Os itens saem da Lixeira e não há como desfazer.",
+            Message = "These items will be removed from the Recycle Bin and cannot be undone.",
         };
-        var cancel = new DialogOption("Cancelar", DialogOptionKind.Safe, () => CloseModal(dialog), icon: ActionIcon.Cancel);
+        var cancel = new DialogOption("Cancel", DialogOptionKind.Safe, () => CloseModal(dialog), icon: ActionIcon.Cancel);
         dialog.Options.Add(cancel);
-        dialog.Options.Add(new DialogOption("Excluir permanentemente", DialogOptionKind.Danger, () =>
+        dialog.Options.Add(new DialogOption("Delete permanently", DialogOptionKind.Danger, () =>
         {
             CloseModal(dialog);
             var ids = entries.Select(e => (e.Id, e.Name)).ToList();
             Track(RunOnBinAsync(pane, ids, id => _recycleBin!.DeletePermanently(id),
-                done => done == 1 ? "1 item excluído permanentemente." : $"{done} itens excluídos permanentemente.", "Alguns itens não foram excluídos"));
+                done => done == 1 ? "1 item permanently deleted." : $"{done} items permanently deleted.", "Some items were not deleted"));
         }, icon: ActionIcon.DeleteForever));
         dialog.BackOption = cancel;
         dialog.FocusIndex = 0;

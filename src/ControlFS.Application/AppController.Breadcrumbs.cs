@@ -107,11 +107,11 @@ public sealed partial class AppController
         var items = crumbs.Select(c => new MenuItem(c.Label, () => ActivateBreadcrumb(pane, c),
             Detail: c.Kind switch
             {
-                BreadcrumbKind.Archive => "Compactado (raiz)",
-                BreadcrumbKind.ArchiveFolder => "Dentro do compactado",
+                BreadcrumbKind.Archive => "Archive (root)",
+                BreadcrumbKind.ArchiveFolder => "Inside archive",
                 _ => c.Target?.DisplayPath,
             }, Icon: CrumbIcon(c))).ToList();
-        PushModal(new MenuModal("Ir para", items) { Icon = ActionIcon.FolderUp, FocusIndex = items.Count - 1 });
+        PushModal(new MenuModal("Go to", items) { Icon = ActionIcon.FolderUp, FocusIndex = items.Count - 1 });
     }
 
     /// <summary>Mouse/toque num segmento: mesmo efeito de focar e confirmar.</summary>

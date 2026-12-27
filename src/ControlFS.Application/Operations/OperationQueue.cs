@@ -137,7 +137,7 @@ public sealed class OperationQueue
     {
         if (item.State == OperationState.Queued)
         {
-            item.Finish(new OperationResult(OperationState.Cancelled, [], OperationErrorKind.Cancelled, "Cancelada antes de iniciar."));
+            item.Finish(new OperationResult(OperationState.Cancelled, [], OperationErrorKind.Cancelled, "Cancelled before starting."));
             Changed?.Invoke();
             Completed?.Invoke(item);
             return true;
@@ -231,7 +231,7 @@ public sealed class OperationQueue
                 }
                 catch (OperationCanceledException)
                 {
-                    result = new OperationResult(OperationState.Cancelled, [], OperationErrorKind.Cancelled, "Operação cancelada.");
+                    result = new OperationResult(OperationState.Cancelled, [], OperationErrorKind.Cancelled, "Operation cancelled.");
                 }
                 catch (Exception ex)
                 {

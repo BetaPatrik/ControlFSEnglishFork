@@ -34,11 +34,11 @@ public sealed class SafeExtractor(IArchiveEngine engine, ITemporaryJournal? jour
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            return new OperationResult(OperationState.Failed, [], OperationErrorKind.LimitExceeded, "Tempo máximo de processamento atingido.");
+            return new OperationResult(OperationState.Failed, [], OperationErrorKind.LimitExceeded, "Maximum processing time reached.");
         }
         catch (OperationCanceledException)
         {
-            return new OperationResult(OperationState.Cancelled, [], OperationErrorKind.Cancelled, "Operação cancelada antes de gravar qualquer arquivo.");
+            return new OperationResult(OperationState.Cancelled, [], OperationErrorKind.Cancelled, "Operation canceled before writing any files.");
         }
     }
 
@@ -57,11 +57,11 @@ public sealed class SafeExtractor(IArchiveEngine engine, ITemporaryJournal? jour
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            return new OperationResult(OperationState.Failed, [], OperationErrorKind.LimitExceeded, "Tempo máximo de processamento atingido.");
+            return new OperationResult(OperationState.Failed, [], OperationErrorKind.LimitExceeded, "Maximum processing time reached.");
         }
         catch (OperationCanceledException)
         {
-            return new OperationResult(OperationState.Cancelled, [], OperationErrorKind.Cancelled, "Teste cancelado.");
+            return new OperationResult(OperationState.Cancelled, [], OperationErrorKind.Cancelled, "Test canceled.");
         }
     }
 
@@ -81,7 +81,7 @@ public sealed class SafeExtractor(IArchiveEngine engine, ITemporaryJournal? jour
         {
             var files = session.Info.Entries.Where(e => !e.IsDirectory).ToDictionary(e => e.Index);
             if (files.Values.Any(e => e.IsEncrypted) && string.IsNullOrEmpty(request.Password))
-                return Fail(OperationErrorKind.PasswordRequired, "O arquivo está protegido por senha.");
+                return Fail(OperationErrorKind.PasswordRequired, "The archive is password-protected.");
             var names = files.Values.ToDictionary(e => e.Index, e => ArchivePathPolicy.Sanitize(e.RawKey, request.Limits.MaxDepth, request.Limits.MaxRelativePathLength) is { IsAccepted: true } ok
                 ? ok.RelativePath : Printable(e.RawKey));
             var declared = DeclaredTotal(files.Values);
@@ -123,7 +123,7 @@ public sealed class SafeExtractor(IArchiveEngine engine, ITemporaryJournal? jour
                     {
                         bool hasCrc;
                         using (var source = open()) hasCrc = CopyVerified(source, Stream.Null, entry, request.Limits, state, buffer, ct);
-                        results.Add(new ItemResult(name, ItemOutcome.Succeeded, Message: hasCrc ? "CRC confere." : "Lida por completo; o formato não guarda checksum.") { NoChecksum = !hasCrc });
+                        results.Add(new ItemResult(name, ItemOutcome.Succeeded, Message: hasCrc ? "CRC matches." : "Read completely; this format does not store a checksum.") { NoChecksum = !hasCrc });
                     }
                     catch (OperationCanceledException)
                     {
@@ -154,13 +154,13 @@ public sealed class SafeExtractor(IArchiveEngine engine, ITemporaryJournal? jour
                 if (!processed.Contains(name)) results.Add(new ItemResult(name, ItemOutcome.NotProcessed));
 
             if (cancelled || userToken.IsCancellationRequested)
-                return new OperationResult(OperationState.Cancelled, results, OperationErrorKind.Cancelled, "Teste cancelado; as entradas restantes não foram verificadas.");
+                return new OperationResult(OperationState.Cancelled, results, OperationErrorKind.Cancelled, "Test canceled; remaining entries were not checked.");
             if (fatal != OperationErrorKind.None)
                 return new OperationResult(OperationState.Failed, results, fatal, fatalMessage);
             var failures = results.Count(r => r.Outcome != ItemOutcome.Succeeded);
             return failures == 0
-                ? new OperationResult(OperationState.Completed, results, Message: "Nenhum problema encontrado.")
-                : new OperationResult(OperationState.CompletedWithWarnings, results, Message: $"{Plural.Of(failures, "entrada com problema", "entradas com problema")}.");
+                ? new OperationResult(OperationState.Completed, results, Message: "No issues found.")
+                : new OperationResult(OperationState.CompletedWithWarnings, results, Message: $"{Plural.Of(failures, "entry with issue", "entries with issues")}.");
         }
     }
 
@@ -171,7 +171,7 @@ public sealed class SafeExtractor(IArchiveEngine engine, ITemporaryJournal? jour
         var destinationParent = Path.GetFullPath(request.DestinationDirectory);
         var destinationInfo = new DirectoryInfo(destinationParent);
         if (!destinationInfo.Exists)
-            return Fail(OperationErrorKind.DestinationUnavailable, "A pasta de destino não existe ou não está acessível.");
+            return Fail(OperationErrorKind.DestinationUnavailable, "The destination folder does not exist or is not accessible.");
 
         IArchiveReadSession session;
         try
@@ -187,16 +187,16 @@ public sealed class SafeExtractor(IArchiveEngine engine, ITemporaryJournal? jour
         {
             var plan = BuildPlan(session.Info, request, limits, out var planResults);
             if (plan.Count == 0 && planResults.Count == 0)
-                return new OperationResult(OperationState.Completed, [], Message: "Nenhuma entrada selecionada.");
+                return new OperationResult(OperationState.Completed, [], Message: "No entries selected.");
 
             var needsPassword = plan.Any(p => p.Entry is { IsEncrypted: true, IsDirectory: false });
             if (needsPassword && string.IsNullOrEmpty(request.Password))
-                return Fail(OperationErrorKind.PasswordRequired, "O arquivo está protegido por senha.");
+                return Fail(OperationErrorKind.PasswordRequired, "The archive is password-protected.");
 
             // Espaço disponível (quando mensurável) antes de começar.
             var declaredBytes = plan.Where(p => !p.Entry.IsDirectory).Sum(p => p.Entry.Size ?? 0);
             if (TryGetFreeSpace(destinationParent) is long free && declaredBytes > free)
-                return Fail(OperationErrorKind.InsufficientSpace, $"Espaço insuficiente: {Format(declaredBytes)} necessários, {Format(free)} livres.");
+                return Fail(OperationErrorKind.InsufficientSpace, $"Insufficient space: {Format(declaredBytes)} required, {Format(free)} available.");
             var declared = DeclaredTotal(plan.Where(p => !p.Entry.IsDirectory).Select(p => p.Entry));
 
             string root;
@@ -313,7 +313,7 @@ public sealed class SafeExtractor(IArchiveEngine engine, ITemporaryJournal? jour
 
             if (cancelled || userToken.IsCancellationRequested)
                 return new OperationResult(OperationState.Cancelled, results, OperationErrorKind.Cancelled,
-                    "Operação cancelada. Arquivos já concluídos foram mantidos; temporários foram removidos.", destination);
+                    "Operation canceled. Already completed files were kept; temporary files were removed.", destination);
             if (fatal != OperationErrorKind.None)
                 return new OperationResult(OperationState.Failed, results, fatal, fatalMessage, destination);
             var warnings = results.Any(r => r.Outcome is ItemOutcome.Failed or ItemOutcome.Blocked or ItemOutcome.NotProcessed);
@@ -329,7 +329,7 @@ public sealed class SafeExtractor(IArchiveEngine engine, ITemporaryJournal? jour
         var name = item.Components[^1];
 
         if (item.Entry.Size is long declaredSize && TryGetFreeSpace(parent) is long free && declaredSize > free)
-            throw new FileOperationException(OperationErrorKind.InsufficientSpace, "Espaço insuficiente no destino.");
+            throw new FileOperationException(OperationErrorKind.InsufficientSpace, "Insufficient space at destination.");
 
         var staged = Path.Join(staging, Guid.NewGuid().ToString("N") + ".part");
         try
@@ -370,25 +370,25 @@ public sealed class SafeExtractor(IArchiveEngine engine, ITemporaryJournal? jour
             state.TotalBytes += read;
             state.Tick?.Invoke();
             if (written > limits.MaxEntryBytes)
-                throw new FileOperationException(OperationErrorKind.LimitExceeded, "Entrada excede o tamanho máximo configurado.");
+                throw new FileOperationException(OperationErrorKind.LimitExceeded, "Entry exceeds the configured maximum size.");
             if (state.TotalBytes > limits.MaxTotalBytes)
-                throw new FileOperationException(OperationErrorKind.LimitExceeded, "Extração excede o total máximo configurado.");
+                throw new FileOperationException(OperationErrorKind.LimitExceeded, "Extraction exceeds the configured maximum total size.");
             if (entry.Size is long size && written > size)
-                throw new FileOperationException(OperationErrorKind.Corrupt, "A entrada produziu mais dados que o declarado.");
+                throw new FileOperationException(OperationErrorKind.Corrupt, "The entry produced more data than declared.");
             if (written > limits.RatioCheckThresholdBytes && entry.CompressedSize is > 0 and var compressed && written / (double)compressed > limits.MaxCompressionRatio)
-                throw new FileOperationException(OperationErrorKind.LimitExceeded, "Relação de expansão suspeita (possível bomba de descompressão).");
+                throw new FileOperationException(OperationErrorKind.LimitExceeded, "Suspicious expansion ratio (possible decompression bomb).");
             crc.Append(buffer.AsSpan(0, read));
             sink.Write(buffer, 0, read);
         }
 
         if (entry.Size is long expected && written != expected)
             throw new FileOperationException(entry.IsEncrypted ? OperationErrorKind.WrongPasswordOrCorrupt : OperationErrorKind.Corrupt,
-                "Tamanho extraído difere do declarado (arquivo truncado ou corrompido).");
+                "Extracted size differs from declared size (truncated or corrupt file).");
         // Entradas AES (AE-2) declaram CRC 0; nesse caso a verificação CRC não se aplica.
         var hasCrc = entry.Crc32 is uint expectedCrc && (expectedCrc != 0 || written == 0);
         if (hasCrc && crc.Value != entry.Crc32)
             throw new FileOperationException(entry.IsEncrypted ? OperationErrorKind.WrongPasswordOrCorrupt : OperationErrorKind.Corrupt,
-                entry.IsEncrypted ? "Falha de integridade: senha incorreta ou dados corrompidos." : "Falha de integridade (CRC não confere).");
+                entry.IsEncrypted ? "Integrity check failed: incorrect password or corrupt data." : "Integrity check failed (CRC mismatch).");
         return hasCrc;
     }
 
@@ -425,7 +425,7 @@ public sealed class SafeExtractor(IArchiveEngine engine, ITemporaryJournal? jour
         switch (decision.Choice)
         {
             case ConflictChoice.Skip:
-                return new ItemResult(item.RelativePath, ItemOutcome.Skipped, Message: "Existente preservado.", FinalPath: final);
+                return new ItemResult(item.RelativePath, ItemOutcome.Skipped, Message: "Existing item preserved.", FinalPath: final);
             case ConflictChoice.KeepBoth:
             {
                 using var parent = guard.Pin(item.Components, parentCount, create: false);
@@ -436,25 +436,25 @@ public sealed class SafeExtractor(IArchiveEngine engine, ITemporaryJournal? jour
                     {
                         var placed = Path.Join(parent.FullPath, alternative);
                         MarkOfTheWeb.Apply(placed, zone);
-                        return new ItemResult(item.RelativePath, ItemOutcome.Renamed, Message: $"Salvo como \"{alternative}\".", FinalPath: placed);
+                        return new ItemResult(item.RelativePath, ItemOutcome.Renamed, Message: $"Saved as \"{alternative}\".", FinalPath: placed);
                     }
                 }
-                return new ItemResult(item.RelativePath, ItemOutcome.Failed, OperationErrorKind.AlreadyExists, "Não foi possível obter um nome livre.");
+                return new ItemResult(item.RelativePath, ItemOutcome.Failed, OperationErrorKind.AlreadyExists, "Could not obtain an available name.");
             }
             case ConflictChoice.Replace:
             {
                 using var parent = guard.Pin(item.Components, parentCount, create: false);
                 if (Directory.Exists(final))
-                    return new ItemResult(item.RelativePath, ItemOutcome.Failed, OperationErrorKind.AlreadyExists, "Existe uma pasta com esse nome; pastas não são substituídas por arquivos.");
+                    return new ItemResult(item.RelativePath, ItemOutcome.Failed, OperationErrorKind.AlreadyExists, "A folder with this name exists; folders are not replaced by files.");
                 if (DestinationGuard.IsLink(new FileInfo(final)))
-                    return new ItemResult(item.RelativePath, ItemOutcome.Blocked, OperationErrorKind.DestinationTraversesLink, "O item existente é um link; não será substituído.");
+                    return new ItemResult(item.RelativePath, ItemOutcome.Blocked, OperationErrorKind.DestinationTraversesLink, "The existing item is a link; it will not be replaced.");
                 parent.MoveHere(staged, name, replace: true);
                 MarkOfTheWeb.Apply(final, zone);
                 return new ItemResult(item.RelativePath, ItemOutcome.Replaced, FinalPath: final);
             }
             default:
                 state.CancelledByUser = true;
-                return new ItemResult(item.RelativePath, ItemOutcome.Skipped, OperationErrorKind.Cancelled, "Cancelado no conflito; existente preservado.", final);
+                return new ItemResult(item.RelativePath, ItemOutcome.Skipped, OperationErrorKind.Cancelled, "Canceled on conflict; existing item preserved.", final);
         }
     }
 
@@ -484,7 +484,7 @@ public sealed class SafeExtractor(IArchiveEngine engine, ITemporaryJournal? jour
             if (!IsSelected(sanitized.RelativePath, selected, baseComponents, rawOnly: false)) continue;
             if (entry.IsLinkOrSpecial)
             {
-                rejected.Add(new ItemResult(display, ItemOutcome.Blocked, OperationErrorKind.LinkOrSpecialBlocked, "Links e tipos especiais não são extraídos."));
+                rejected.Add(new ItemResult(display, ItemOutcome.Blocked, OperationErrorKind.LinkOrSpecialBlocked, "Links and special types are not extracted."));
                 continue;
             }
 
@@ -511,7 +511,7 @@ public sealed class SafeExtractor(IArchiveEngine engine, ITemporaryJournal? jour
             }
             if (collision is not null)
             {
-                rejected.Add(new ItemResult(relative, ItemOutcome.Blocked, OperationErrorKind.NameCollision, $"Colide com \"{collision}\" no Windows (maiúsculas/minúsculas ou normalização)."));
+                rejected.Add(new ItemResult(relative, ItemOutcome.Blocked, OperationErrorKind.NameCollision, $"Collides with \"{collision}\" on Windows (case sensitivity or normalization)."));
                 continue;
             }
 
@@ -537,7 +537,7 @@ public sealed class SafeExtractor(IArchiveEngine engine, ITemporaryJournal? jour
 
     private string CreateDedicatedFolder(string parent, string requestedName)
     {
-        var name = WindowsNameRules.ValidateComponent(requestedName).IsValid ? requestedName : "Extraído";
+        var name = WindowsNameRules.ValidateComponent(requestedName).IsValid ? requestedName : "Extracted";
         // Cria em nome temporário e renomeia: Directory.Move falha se o alvo já existir, o que
         // evita reutilizar silenciosamente uma pasta criada entre a verificação e a criação.
         for (var attempt = 0; attempt < 5; attempt++)
@@ -561,7 +561,7 @@ public sealed class SafeExtractor(IArchiveEngine engine, ITemporaryJournal? jour
                 if (!Directory.Exists(temp)) registration.Dispose();
             }
         }
-        throw new IOException("Não foi possível criar a pasta de destino.");
+        throw new IOException("Could not create the destination folder.");
     }
 
     private (string Path, IDisposable Registration) CreateStaging(string root)

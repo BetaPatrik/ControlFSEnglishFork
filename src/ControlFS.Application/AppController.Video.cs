@@ -54,7 +54,7 @@ public sealed partial class AppController
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            ShowError("Não foi possível abrir o vídeo", [], ex, "Vídeo");
+            ShowError("Could not open video", [], ex, "Video");
             return;
         }
         var saved = Positions.FirstOrDefault(p => p.Key == key);
@@ -64,19 +64,19 @@ public sealed partial class AppController
             return;
         }
         var at = MediaPreviewPolicy.FormatTime(saved.Position);
-        var dialog = new DialogModal("Continuar o vídeo?", [("Arquivo", entry.Name), ("Parou em", at)]) { Icon = ActionIcon.Video };
-        var resume = new DialogOption($"Continuar de {at}", DialogOptionKind.Primary, () =>
+        var dialog = new DialogModal("Resume video?", [("File", entry.Name), ("Stopped at", at)]) { Icon = ActionIcon.Video };
+        var resume = new DialogOption($"Resume from {at}", DialogOptionKind.Primary, () =>
         {
             CloseModal(dialog);
             StartVideo(pane, entry, key, saved.Position, subtitle);
         }, icon: ActionIcon.Resume);
-        var restart = new DialogOption("Começar do início", DialogOptionKind.Safe, () =>
+        var restart = new DialogOption("Start over", DialogOptionKind.Safe, () =>
         {
             CloseModal(dialog);
             ForgetPosition(key);
             StartVideo(pane, entry, key, null, subtitle);
         }, icon: ActionIcon.Retry);
-        var cancel = new DialogOption("Voltar à lista", DialogOptionKind.Safe, () => CloseModal(dialog), icon: ActionIcon.Back);
+        var cancel = new DialogOption("Back to list", DialogOptionKind.Safe, () => CloseModal(dialog), icon: ActionIcon.Back);
         dialog.Options.AddRange([resume, restart, cancel]);
         dialog.BackOption = cancel;
         PushModal(dialog);
@@ -189,14 +189,14 @@ public sealed partial class AppController
     {
         if (!status.CanSeek)
         {
-            StatusMessage = "Este vídeo ainda não permite avançar ou voltar.";
+            StatusMessage = "This video does not support seeking yet.";
             return;
         }
         var from = modal.SeekTarget ?? status.Position;
         var target = from + delta;
         if (target < TimeSpan.Zero) target = TimeSpan.Zero;
         if (target > status.Duration) target = status.Duration;
-        if (target == from && modal.SeekTarget is not null) StatusMessage = delta < TimeSpan.Zero ? "Já está no início." : "Já está no fim.";
+        if (target == from && modal.SeekTarget is not null) StatusMessage = delta < TimeSpan.Zero ? "Already at the beginning." : "Already at the end.";
         modal.SeekTarget = target;
         modal.LastSeekInput = now;
     }
@@ -210,32 +210,32 @@ public sealed partial class AppController
         var subtitles = status.Subtitles ?? [];
         if (subtitles.Count == 0)
         {
-            items.Add(new MenuItem("Legendas", null, "Este vídeo não tem legendas embutidas nem um .srt/.vtt com o mesmo nome ao lado.", Icon: ActionIcon.Subtitles, Section: "Legendas"));
+            items.Add(new MenuItem("Subtitles", null, "This video has no embedded subtitles or matching .srt/.vtt file next to it.", Icon: ActionIcon.Subtitles, Section: "Subtitles"));
         }
         else
         {
-            items.Add(new MenuItem(status.Subtitle < 0 ? "✓ Legendas desligadas" : "Desligar legendas", () => session.SelectSubtitle(-1), Icon: ActionIcon.Subtitles, Section: "Legendas"));
+            items.Add(new MenuItem(status.Subtitle < 0 ? "✓ Subtitles off" : "Turn off subtitles", () => session.SelectSubtitle(-1), Icon: ActionIcon.Subtitles, Section: "Subtitles"));
             foreach (var track in subtitles)
-                items.Add(new MenuItem((track.Index == status.Subtitle ? "✓ " : string.Empty) + track.Label, () => session.SelectSubtitle(track.Index), Icon: ActionIcon.Subtitles, Section: "Legendas"));
+                items.Add(new MenuItem((track.Index == status.Subtitle ? "✓ " : string.Empty) + track.Label, () => session.SelectSubtitle(track.Index), Icon: ActionIcon.Subtitles, Section: "Subtitles"));
         }
         var audio = status.AudioTracks ?? [];
         if (audio.Count > 1)
             foreach (var track in audio)
-                items.Add(new MenuItem((track.Index == status.AudioTrack ? "✓ " : string.Empty) + track.Label, () => session.SelectAudioTrack(track.Index), Icon: ActionIcon.Audio, Section: "Faixa de áudio"));
+                items.Add(new MenuItem((track.Index == status.AudioTrack ? "✓ " : string.Empty) + track.Label, () => session.SelectAudioTrack(track.Index), Icon: ActionIcon.Audio, Section: "Audio track"));
         else
-            items.Add(new MenuItem("Faixa de áudio", null, audio.Count == 1 ? "Este vídeo tem uma faixa de áudio só." : "Este vídeo não tem faixas de áudio para escolher.", Icon: ActionIcon.Audio, Section: "Faixa de áudio"));
-        items.Add(new MenuItem(status.IsMuted ? "Com som" : "Sem som", () => session.SetMuted(!status.IsMuted), Icon: ActionIcon.Audio, Section: "Reprodução"));
-        items.Add(new MenuItem("Recomeçar do início", () =>
+            items.Add(new MenuItem("Audio track", null, audio.Count == 1 ? "This video has only one audio track." : "This video has no selectable audio tracks.", Icon: ActionIcon.Audio, Section: "Audio track"));
+        items.Add(new MenuItem(status.IsMuted ? "Unmute" : "Mute", () => session.SetMuted(!status.IsMuted), Icon: ActionIcon.Audio, Section: "Playback"));
+        items.Add(new MenuItem("Start over", () =>
         {
             session.Seek(TimeSpan.Zero);
             session.Play();
-        }, status.CanSeek ? null : "Este vídeo ainda não permite voltar.", Icon: ActionIcon.Retry, Section: "Reprodução"));
-        items.Add(new MenuItem("Esquecer onde parei", () =>
+        }, status.CanSeek ? null : "This video does not support seeking back yet.", Icon: ActionIcon.Retry, Section: "Playback"));
+        items.Add(new MenuItem("Forget where I left off", () =>
         {
             ForgetPosition(modal.ResumeKey);
             modal.ForgetOnClose = true;
-            StatusMessage = "Posição esquecida: da próxima vez o vídeo começa do início.";
-        }, PlaybackPositions is null ? "Posições não são lembradas nesta compilação." : null, Icon: ActionIcon.Erase, Section: "Reprodução"));
+            StatusMessage = "Position forgotten: next time the video will start from the beginning.";
+        }, PlaybackPositions is null ? "Playback positions are not remembered in this build." : null, Icon: ActionIcon.Erase, Section: "Playback"));
         PushModal(new MenuModal(modal.Entry.Name, items) { Icon = ActionIcon.Video });
     }
 
@@ -272,7 +272,7 @@ public sealed partial class AppController
         if (PlaybackPositions is null) return;
         Positions.Clear();
         SavePositions();
-        StatusMessage = "Posições dos vídeos apagadas.";
+        StatusMessage = "Video playback positions cleared.";
     }
 
     private void SavePositions()
@@ -287,7 +287,7 @@ public sealed partial class AppController
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                Post(() => StatusMessage = "Não foi possível salvar onde o vídeo parou: " + ErrorText(ex, "Posição do vídeo"));
+                Post(() => StatusMessage = "Could not save where the video stopped: " + ErrorText(ex, "Video position"));
             }
         }));
     }

@@ -60,7 +60,7 @@ public sealed partial class AppController
     {
         var index = Math.Max(0, choices.ToList().FindIndex(c => EqualityComparer<T>.Default.Equals(c.Value, current)));
         var items = choices.Select((choice, i) => new MenuItem(choice.Label, () => ApplyChoice(choice.Value, onPick),
-            choice.DisabledReason, choice.Description, i == index ? ActionIcon.RadioOn : ActionIcon.RadioOff, Value: i == index ? "atual" : null)).ToList();
+            choice.DisabledReason, choice.Description, i == index ? ActionIcon.RadioOn : ActionIcon.RadioOff, Value: i == index ? "current" : null)).ToList();
         PushModal(new MenuModal(label, items) { Icon = icon, Subtitle = context, PickerCurrent = index, FocusIndex = index });
     }
 
@@ -75,21 +75,21 @@ public sealed partial class AppController
 
     private static IReadOnlyList<Choice<Core.Contracts.ViewMode>> ViewChoices { get; } =
     [
-        new(Core.Contracts.ViewMode.List, "lista", "Linhas com nome, tipo, tamanho e data; painel de detalhes ao lado."),
-        new(Core.Contracts.ViewMode.Grid, "grade", "Cartões com ícone grande, para ver de longe (também R3 ou Ctrl+G)."),
+        new(Core.Contracts.ViewMode.List, "list", "Rows with name, type, size, and date; details pane on the side."),
+        new(Core.Contracts.ViewMode.Grid, "grid", "Cards with large icons, easy to see from a distance (also R3 or Ctrl+G)."),
     ];
 
     private static IReadOnlyList<Choice<Core.Contracts.ListDensity>> DensityChoices { get; } =
     [
-        new(Core.Contracts.ListDensity.Comfortable, "confortável", "Duas linhas por item, para TV."),
-        new(Core.Contracts.ListDensity.Compact, "compacta", "Uma linha com tipo, tamanho e data; na grade, blocos menores."),
+        new(Core.Contracts.ListDensity.Comfortable, "comfortable", "Two lines per item, great for TV."),
+        new(Core.Contracts.ListDensity.Compact, "compact", "One line with type, size, and date; smaller cards in grid view."),
     ];
 
     private static IReadOnlyList<Choice<Core.Appearance.ThemeMode>> ThemeChoices { get; } =
     [
-        new(Core.Appearance.ThemeMode.System, "automático", "Segue o modo de apps do Windows (Configurações → Personalização → Cores)."),
-        new(Core.Appearance.ThemeMode.Dark, "escuro"),
-        new(Core.Appearance.ThemeMode.Light, "claro"),
+        new(Core.Appearance.ThemeMode.System, "automatic", "Follows Windows app mode (Settings → Personalization → Colors)."),
+        new(Core.Appearance.ThemeMode.Dark, "dark"),
+        new(Core.Appearance.ThemeMode.Light, "light"),
     ];
 
     private static IReadOnlyList<Choice<Core.Appearance.AccentColor>> AccentChoices { get; } =
@@ -97,40 +97,40 @@ public sealed partial class AppController
 
     private static IReadOnlyList<Choice<SortField>> SortChoices { get; } =
     [
-        new(SortField.Name, "nome", "Ordem alfabética, com os números em ordem numérica."),
-        new(SortField.Type, "tipo", "Agrupa por tipo de arquivo."),
-        new(SortField.Size, "tamanho", "Do menor para o maior (ou o contrário, em Ordem)."),
-        new(SortField.Modified, "data", "Pela data de modificação."),
+        new(SortField.Name, "name", "Alphabetical order, with numbers sorted numerically."),
+        new(SortField.Type, "type", "Groups by file type."),
+        new(SortField.Size, "size", "Smallest to largest (or reversed, in Order)."),
+        new(SortField.Modified, "date", "By date modified."),
     ];
 
     private static IReadOnlyList<Choice<ConfirmBackConvention>> ConventionChoices { get; } =
     [
-        new(ConfirmBackConvention.SouthConfirms, "botão inferior", "Confirmar no botão de baixo (A no Xbox, Cruz no PlayStation) e voltar no da direita."),
-        new(ConfirmBackConvention.EastConfirms, "botão direito", "Confirmar no botão da direita (B no Xbox, Círculo no PlayStation) e voltar no de baixo."),
+        new(ConfirmBackConvention.SouthConfirms, "bottom button", "Confirm on the bottom button (A on Xbox, Cross on PlayStation) and back on the right button."),
+        new(ConfirmBackConvention.EastConfirms, "right button", "Confirm on the right button (B on Xbox, Circle on PlayStation) and back on the bottom button."),
     ];
 
     private static IReadOnlyList<Choice<ButtonLabelStyle>> LabelStyleChoices { get; } =
     [
-        new(ButtonLabelStyle.Automatic, "automáticas", "Os símbolos seguem o controle em uso."),
-        new(ButtonLabelStyle.Xbox, "Xbox", "A, B, X e Y coloridos."),
-        new(ButtonLabelStyle.PlayStation, "PlayStation", "Cruz, Círculo, Quadrado e Triângulo."),
-        new(ButtonLabelStyle.Nintendo, "Nintendo", "A, B, X e Y pela posição do botão."),
-        new(ButtonLabelStyle.Generic, "genéricas", "Pontos, sem letras de nenhum fabricante."),
+        new(ButtonLabelStyle.Automatic, "automatic", "Symbols follow the controller in use."),
+        new(ButtonLabelStyle.Xbox, "Xbox", "Colored A, B, X, and Y."),
+        new(ButtonLabelStyle.PlayStation, "PlayStation", "Cross, Circle, Square, and Triangle."),
+        new(ButtonLabelStyle.Nintendo, "Nintendo", "A, B, X, and Y by button position."),
+        new(ButtonLabelStyle.Generic, "generic", "Dots, without any manufacturer letters."),
     ];
 
     private static IReadOnlyList<Choice<bool>> SmoothnessChoices { get; } =
     [
-        new(true, "máxima", "Lê o controle ~125 vezes por segundo, o bastante para telas de 120 Hz."),
-        new(false, "economia", "Lê o controle menos vezes: gasta menos bateria em portáteis."),
+        new(true, "maximum", "Polls the controller ~125 times per second, enough for 120 Hz displays."),
+        new(false, "battery saver", "Polls the controller less often: saves battery on handhelds."),
     ];
 
     private static IReadOnlyList<Choice<int>> SoundChoices { get; } =
     [
-        new(0, "desligados", "Sem sons: o controle só se vê, não se ouve."),
-        new(25, "baixo", "Toques discretos ao mover, confirmar, voltar e marcar."),
-        new(50, "médio", "Toques discretos ao mover, confirmar, voltar e marcar."),
-        new(75, "alto", "Toques discretos ao mover, confirmar, voltar e marcar."),
-        new(100, "máximo", "O volume mais alto dos toques (ainda curtos e suaves)."),
+        new(0, "off", "No sounds: controls are visual only."),
+        new(25, "low", "Subtle ticks when moving, confirming, going back, and selecting."),
+        new(50, "medium", "Subtle ticks when moving, confirming, going back, and selecting."),
+        new(75, "high", "Subtle ticks when moving, confirming, going back, and selecting."),
+        new(100, "maximum", "Loudest tick volume (still short and soft)."),
     ];
 
     /// <summary>A alternativa da lista mais próxima do volume salvo (o seletor marca uma delas).</summary>
@@ -152,13 +152,13 @@ public sealed partial class AppController
     {
         if (Settings.Theme == mode) return;
         UpdateSettings(s => s with { Theme = mode });
-        StatusMessage = $"Tema {ThemeName(mode)}.";
+        StatusMessage = $"Theme: {ThemeName(mode)}.";
     }
 
     private void SetAccent(Core.Appearance.AccentColor accent)
     {
         if (Settings.Accent == accent) return;
         UpdateSettings(s => s with { Accent = accent });
-        StatusMessage = $"Cor de destaque: {AccentName(accent)}.";
+        StatusMessage = $"Accent color: {AccentName(accent)}.";
     }
 }

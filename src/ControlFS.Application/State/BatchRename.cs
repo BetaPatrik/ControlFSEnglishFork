@@ -62,8 +62,8 @@ public sealed record BatchRenamePlan(IReadOnlyList<BatchRenameItem> Items)
 
     /// <summary>Por que não dá para aplicar (null: pode aplicar).</summary>
     public string? BlockedReason => ProblemCount > 0
-        ? $"{Core.Text.Plural.Of(ProblemCount, "item tem", "itens têm")} problema no nome novo; ajuste o padrão."
-        : RenameCount == 0 ? "Nenhum nome muda com este padrão." : null;
+        ? $"{Core.Text.Plural.Of(ProblemCount, "item has", "items have")} a problem with the new name; adjust the pattern."
+        : RenameCount == 0 ? "No names change with this pattern." : null;
 
     /// <param name="sources">Itens na ordem da lista (a numeração segue essa ordem).</param>
     /// <param name="existingNames">Todos os nomes da pasta agora (inclusive ocultos).</param>
@@ -84,9 +84,9 @@ public sealed record BatchRenamePlan(IReadOnlyList<BatchRenameItem> Items)
                 var key = WindowsNameRules.CollisionKey(name);
                 var validation = WindowsNameRules.ValidateComponent(name);
                 if (!validation.IsValid) problem = validation.Message;
-                else if (targets[key] > 1) problem = $"Outro item marcado também ficaria \"{name}\".";
+                else if (targets[key] > 1) problem = $"Another selected item would also be named \"{name}\".";
                 else if (!string.Equals(key, WindowsNameRules.CollisionKey(old), StringComparison.Ordinal) && existing.Contains(key))
-                    problem = $"Já existe \"{name}\" nesta pasta; nada é sobrescrito.";
+                    problem = $"\"{name}\" already exists in this folder; nothing is overwritten.";
             }
             items.Add(new BatchRenameItem(source.FullPath, old, name, problem));
         }

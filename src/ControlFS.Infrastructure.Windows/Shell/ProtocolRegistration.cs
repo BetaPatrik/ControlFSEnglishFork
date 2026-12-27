@@ -45,11 +45,11 @@ public static class ProtocolRegistration
             {
                 open.SetValue(null, command);
             }
-            log?.Invoke($"Protocolo: {Scheme}:// registrado para {exe}");
+            log?.Invoke($"Protocol: {Scheme}:// registered for {exe}");
         }
         catch (Exception ex)
         {
-            log?.Invoke($"Protocolo: não foi possível registrar {Scheme}://: {ex.Message}");
+            log?.Invoke($"Protocol: could not register {Scheme}://: {ex.Message}");
         }
     }
 

@@ -57,7 +57,7 @@ internal static class SevenZipWriter
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                 {
                     results.Add(new ItemResult(entry.EntryName, ItemOutcome.Failed, ex is UnauthorizedAccessException ? OperationErrorKind.AccessDenied : OperationErrorKind.Unknown,
-                        "Não foi possível ler (arquivo em uso ou sem permissão)."));
+                        "Could not read (file in use or access denied)."));
                     continue;
                 }
                 long size = 0;

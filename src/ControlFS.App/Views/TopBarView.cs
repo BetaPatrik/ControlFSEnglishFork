@@ -74,7 +74,7 @@ internal sealed class TopBarView
         _grid.Children.Add(_divider);
         _grid.Children.Add(_quickScroll);
         _grid.Children.Add(_rb);
-        AutomationProperties.SetName(Root, "Barra superior");
+        AutomationProperties.SetName(Root, "Top bar");
     }
 
     public Border Root { get; }
@@ -115,8 +115,8 @@ internal sealed class TopBarView
         var region = _app.TopModal is null ? _app.FocusRegion : PaneRegion.List;
         var crumbFocus = region == PaneRegion.Breadcrumbs ? _app.BreadcrumbFocus : -1;
         var quickFocus = region == PaneRegion.QuickAccess && quick.Count > 0 ? Math.Clamp(_app.QuickAccessFocus, 0, quick.Count - 1) : -1;
-        var lb = _app.PromptProvider.For(InputAction.PreviousRegion, "Barra superior, alvo anterior");
-        var rb = _app.PromptProvider.For(InputAction.NextRegion, "Barra superior, próximo alvo");
+        var lb = _app.PromptProvider.For(InputAction.PreviousRegion, "Top bar, previous target");
+        var rb = _app.PromptProvider.For(InputAction.NextRegion, "Top bar, next target");
         var key = string.Join("|", crumbs.Select(c => $"{c.Kind}:{c.Label}:{c.IsCurrent}"))
             + "#" + string.Join("|", quick.Select(q => $"{q.Label}:{_app.IsQuickAccessActive(q)}"))
             + $"#{lb.Button}:{lb.Family}:{lb.Key}#{rb.Button}:{rb.Family}:{rb.Key}";
@@ -283,8 +283,8 @@ internal sealed class TopBarView
             }
             var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Theme.SpaceS };
             if (crumb.Kind == BreadcrumbKind.Root)
-                content.Children.Add(Icon(crumb.Label == "Meu computador" ? new IconRequest("thispc", IconSourceKind.Path, ThisPcParsingName) : null,
-                    crumb.Label == "Meu computador" ? "\uE977" : "\uE80F", Theme.Accent));
+                content.Children.Add(Icon(crumb.Label == "This PC" ? new IconRequest("thispc", IconSourceKind.Path, ThisPcParsingName) : null,
+                    crumb.Label == "This PC" ? "\uE977" : "\uE80F", Theme.Accent));
             else if (crumb.Kind == BreadcrumbKind.Archive)
                 content.Children.Add(new TextBlock { Text = "\uE7B8", FontFamily = new FontFamily(IconFont), FontSize = Theme.FontBody, Foreground = Theme.Accent, VerticalAlignment = VerticalAlignment.Center });
             var label = new TextBlock
@@ -305,10 +305,10 @@ internal sealed class TopBarView
             if (!crumb.IsCurrent) glow.Tapped += (_, _) => _app.PointerActivateBreadcrumb(index); // a pasta atual é só o rótulo
             AutomationProperties.SetName(glow, crumb.Kind switch
             {
-                BreadcrumbKind.Collapsed => $"{crumb.Hidden.Count} pastas recolhidas",
-                BreadcrumbKind.Archive => $"{crumb.Label}, compactado",
+                BreadcrumbKind.Collapsed => $"{crumb.Hidden.Count} collapsed folders",
+                BreadcrumbKind.Archive => $"{crumb.Label}, archive",
                 _ => crumb.Label,
-            } + (crumb.IsCurrent ? ", pasta atual" : string.Empty));
+            } + (crumb.IsCurrent ? ", current folder" : string.Empty));
             _crumbRings.Add(ring);
             _crumbGlows.Add(glow);
             _crumbs.Children.Add(glow);
@@ -339,7 +339,7 @@ internal sealed class TopBarView
             var index = i;
             var glow = Theme.WithGlow(ring);
             glow.Tapped += (_, _) => _app.PointerActivateQuickAccess(index);
-            AutomationProperties.SetName(glow, item.Label + (active ? ", local atual" : string.Empty));
+            AutomationProperties.SetName(glow, item.Label + (active ? ", current location" : string.Empty));
             ToolTipService.SetToolTip(glow, item.Kind == QuickAccessKind.Folder ? item.Path : item.Label);
             _quickRings.Add(ring);
             _quickLabels.Add(label);

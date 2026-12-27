@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- Atualizações: manifesto assinado (ECDSA P-256), download verificado e instalador silencioso. -->
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net10.0-windows</TargetFramework>
     <RootNamespace>ControlFS.Infrastructure.Updates</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
@@ -11,3 +11,5 @@
     <InternalsVisibleTo Include="ControlFS.UnitTests" />
   </ItemGroup>
 </Project>
+
+

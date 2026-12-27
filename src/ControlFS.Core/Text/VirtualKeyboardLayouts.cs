@@ -85,21 +85,21 @@ public static class VirtualKeyboardLayouts
 
         rows.Add(
         [
-            new VirtualKey(KeyKind.Shift, "⇧", Span: 2, AccessibleName: "Maiúsculas"),
+            new VirtualKey(KeyKind.Shift, "⇧", Span: 2, AccessibleName: "Shift"),
             new VirtualKey(KeyKind.PageLetters, "ABC", Span: 2, AccessibleName: "Letras"),
-            new VirtualKey(KeyKind.PageSymbols, "@#:", Span: 2, AccessibleName: "Símbolos"),
-            new VirtualKey(KeyKind.Space, "espaço", " ", 3, "Espaço"),
+            new VirtualKey(KeyKind.PageSymbols, "@#:", Span: 2, AccessibleName: "Symbols"),
+            new VirtualKey(KeyKind.Space, "Space", " ", 3, "Space"),
             new VirtualKey(KeyKind.Backspace, "⌫", Span: 2, AccessibleName: "Apagar caractere"),
         ]);
 
         var left = new VirtualKey(KeyKind.CaretLeft, "◀", AccessibleName: "Mover cursor para a esquerda");
         var right = new VirtualKey(KeyKind.CaretRight, "▶", AccessibleName: "Mover cursor para a direita");
         var more = new VirtualKey(KeyKind.PageAccents, "…", Span: 2, AccessibleName: "Mais: acentos, selecionar tudo, limpar e idioma");
-        var cancel = new VirtualKey(KeyKind.Cancel, "Cancelar", Span: 2);
+        var cancel = new VirtualKey(KeyKind.Cancel, "Cancel", Span: 2);
         rows.Add(isPassword
             ? [left, right, more, new VirtualKey(KeyKind.Reveal, "Mostrar", Span: 2, AccessibleName: "Mostrar senha temporariamente"), cancel,
-                new VirtualKey(KeyKind.Done, "Concluir", Span: 3)]
-            : [left, right, more, cancel, new VirtualKey(KeyKind.Done, "Concluir", Span: 5)]);
+                new VirtualKey(KeyKind.Done, "Done", Span: 3)]
+            : [left, right, more, cancel, new VirtualKey(KeyKind.Done, "Done", Span: 5)]);
         return rows;
     }
 

@@ -49,7 +49,7 @@ internal sealed class DetailsPanelView
         _icons = icons;
         _scroll.Content = _stack;
         _card.Child = _scroll;
-        AutomationProperties.SetName(_card, "Detalhes");
+        AutomationProperties.SetName(_card, "Details");
     }
 
     public FrameworkElement Root => _card;
@@ -80,8 +80,8 @@ internal sealed class DetailsPanelView
         _stack.Spacing = Theme.Space(6);
         if (details is null)
         {
-            _stack.Children.Add(new TextBlock { Text = "Nenhum item em foco.", FontSize = Theme.FontBody, Foreground = Theme.TextMuted, TextWrapping = TextWrapping.Wrap });
-            AutomationProperties.SetName(_card, "Detalhes");
+            _stack.Children.Add(new TextBlock { Text = "No item focused.", FontSize = Theme.FontBody, Foreground = Theme.TextMuted, TextWrapping = TextWrapping.Wrap });
+            AutomationProperties.SetName(_card, "Details");
             return;
         }
 
@@ -106,7 +106,7 @@ internal sealed class DetailsPanelView
         _stack.Children.Add(lines);
         if (details.Note is { Length: > 0 } note)
             _stack.Children.Add(new TextBlock { Text = note, FontSize = Theme.FontCaption, Foreground = Theme.TextMuted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, Theme.Space(16), 0, 0) });
-        AutomationProperties.SetName(_card, "Detalhes: " + string.Join(", ", new[] { details.Title, details.Subtitle }
+        AutomationProperties.SetName(_card, "Details: " + string.Join(", ", new[] { details.Title, details.Subtitle }
             .Concat(details.Lines.Select(l => l.Label is null ? l.Value : $"{l.Label} {l.Value}"))));
     }
 
@@ -152,7 +152,7 @@ internal sealed class DetailsPanelView
                 VerticalAlignment = VerticalAlignment.Center,
                 Child = new Image { Source = bitmap, Stretch = Stretch.Uniform, MaxHeight = height },
             };
-            AutomationProperties.SetName(frame, "Miniatura de " + details.Title);
+            AutomationProperties.SetName(frame, "Thumbnail of " + details.Title);
             cell.Children.Add(frame);
             return cell;
         }

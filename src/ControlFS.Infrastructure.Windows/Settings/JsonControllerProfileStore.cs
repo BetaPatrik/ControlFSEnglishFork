@@ -50,7 +50,7 @@ public sealed class JsonControllerProfileStore(string dataDirectory) : IControll
     public string Export(ControllerProfile profile, string directory)
     {
         var bytes = ControllerProfileSerializer.Serialize(profile);
-        var name = UniqueNames.Next($"ControlFS-controle-{SafeStem(profile.Name)}.json", n => File.Exists(Path.Join(directory, n)));
+        var name = UniqueNames.Next($"ControlFS-controller-{SafeStem(profile.Name)}.json", n => File.Exists(Path.Join(directory, n)));
         var path = Path.Join(directory, name);
         using (var stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None))
         {
@@ -67,7 +67,7 @@ public sealed class JsonControllerProfileStore(string dataDirectory) : IControll
     {
         var info = new FileInfo(path);
         if (info.Length > ControllerProfileSerializer.MaxBytes)
-            throw new ControllerProfileException($"Arquivo grande demais para um perfil (máximo {ControllerProfileSerializer.MaxBytes / 1024} KB).");
+            throw new ControllerProfileException($"File is too large for a profile (maximum {ControllerProfileSerializer.MaxBytes / 1024} KB).");
         using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
         return ControllerProfileSerializer.Read(stream);
     }

@@ -18,8 +18,8 @@ public sealed partial class AppController
     /// <summary>Rótulo do item no menu principal.</summary>
     private string ActiveControllerMenuLabel =>
         _diagnostics is { IsActiveDeviceLocked: true } d && d.Devices.FirstOrDefault(x => x.SessionKey == d.ActiveDeviceKey) is { } active
-            ? $"Controle ativo: {active.Name}…"
-            : "Controle ativo: automático…";
+            ? $"Active controller: {active.Name}…"
+            : "Active controller: automatic…";
 
     internal void ShowActiveControllerMenu()
     {
@@ -28,8 +28,8 @@ public sealed partial class AppController
         var duplicates = ControllerDuplicates.Find(connected);
         var items = new List<MenuItem>
         {
-            new("Automático" + (diagnostics.IsActiveDeviceLocked ? string.Empty : " (atual)"), () => SelectActiveController(null),
-                Detail: "Qualquer controle assume ao apertar um botão (exceto em confirmações sensíveis).", Icon: ActionIcon.Operations),
+            new("Automatic" + (diagnostics.IsActiveDeviceLocked ? string.Empty : " (current)"), () => SelectActiveController(null),
+                Detail: "Any controller takes over when a button is pressed (except on sensitive confirmations).", Icon: ActionIcon.Operations),
         };
         var focus = 0;
         foreach (var device in connected)
@@ -37,14 +37,14 @@ public sealed partial class AppController
             var isActive = string.Equals(device.SessionKey, diagnostics.ActiveDeviceKey, StringComparison.Ordinal);
             if (isActive && diagnostics.IsActiveDeviceLocked) focus = items.Count;
             var canDrive = device.IsGamepad || ProfileFor(device) is not null;
-            items.Add(new MenuItem(device.Name + (isActive ? (diagnostics.IsActiveDeviceLocked ? " (escolhido)" : " (em uso)") : string.Empty),
+            items.Add(new MenuItem(device.Name + (isActive ? (diagnostics.IsActiveDeviceLocked ? " (chosen)" : " (in use)") : string.Empty),
                 () => SelectActiveController(device),
-                canDrive ? null : "Joystick sem perfil: configure-o em Menu → Controles sem perfil primeiro.",
+                canDrive ? null : "Joystick without a profile: configure it in Menu → Unmapped controllers first.",
                 Detail: DescribeForMenu(device, connected, duplicates), Icon: ActionIcon.Controller));
         }
         if (connected.Count == 0)
-            items.Add(new MenuItem("Nenhum controle conectado", null, "Conecte um controle; o teclado continua funcionando.", Icon: ActionIcon.Controller));
-        PushModal(new MenuModal("Controle ativo", items) { Icon = ActionIcon.Controller, FocusIndex = focus });
+            items.Add(new MenuItem("No controller connected", null, "Connect a controller; the keyboard continues to work.", Icon: ActionIcon.Controller));
+        PushModal(new MenuModal("Active controller", items) { Icon = ActionIcon.Controller, FocusIndex = focus });
     }
 
     private void SelectActiveController(InputDeviceInfo? device)
@@ -54,13 +54,13 @@ public sealed partial class AppController
         _activeLocked = _diagnostics.IsActiveDeviceLocked;
         if (device is not null && !string.Equals(_diagnostics.ActiveDeviceKey, device.SessionKey, StringComparison.Ordinal))
         {
-            SetStatus("O controle escolhido foi desconectado.");
+            SetStatus("The chosen controller was disconnected.");
             return;
         }
         if (device is not null) SetActiveController(device.IsGamepad ? device.Family : ControllerFamily.Generic);
         SetStatus(device is null
-            ? "Controle ativo automático: qualquer controle assume ao apertar um botão."
-            : $"Controle ativo: {device.Name}. Só ele comanda o ControlFS até você voltar ao automático.");
+            ? "Active controller automatic: any controller takes over when a button is pressed."
+            : $"Active controller: {device.Name}. Only it controls ControlFS until you switch back to automatic.");
     }
 
     /// <summary>A camada de entrada avisa quando um controle conecta ou desconecta.</summary>
@@ -70,15 +70,15 @@ public sealed partial class AppController
         if (_activeLocked && !_diagnostics.IsActiveDeviceLocked)
         {
             _activeLocked = false;
-            SetStatus("O controle escolhido foi desconectado; qualquer controle volta a assumir.");
+            SetStatus("The chosen controller was disconnected; any controller can take over again.");
             return;
         }
         if (_diagnostics.IsActiveDeviceLocked) return; // já escolheu: sem aviso
         foreach (var duplicate in ControllerDuplicates.Find(_diagnostics.Devices.ToList()))
         {
             if (!_duplicateNoticeShown.Add(duplicate.Virtual.SessionKey)) continue;
-            SetStatus($"\"{duplicate.Virtual.Name}\" parece uma cópia virtual ({SourceName(duplicate.Source)}) de outro controle: "
-                + "cada botão pode agir duas vezes. Escolha um em Menu → Controle ativo.");
+            SetStatus($"\"{duplicate.Virtual.Name}\" looks like a virtual copy ({SourceName(duplicate.Source)}) of another controller: "
+                + "each button may trigger twice. Choose one in Menu → Active controller.");
             return;
         }
     }
@@ -87,14 +87,14 @@ public sealed partial class AppController
     {
         var parts = new List<string>
         {
-            device.IsGamepad ? $"{FamilyName(device.Family)} · {device.TypeName}" : "joystick cru",
+            device.IsGamepad ? $"{FamilyName(device.Family)} · {device.TypeName}" : "raw joystick",
             string.Create(CultureInfo.InvariantCulture, $"VID:PID {device.VendorId:X4}:{device.ProductId:X4}"),
         };
         var source = ControllerDuplicates.SourceOf(device, connected);
-        parts.Add(source == VirtualSource.None ? "físico" : $"virtual ({SourceName(source)})");
+        parts.Add(source == VirtualSource.None ? "physical" : $"virtual ({SourceName(source)})");
         var detail = string.Join(" · ", parts);
         if (duplicates.FirstOrDefault(d => ReferenceEquals(d.Virtual, device)) is { } duplicate)
-            detail += $". Pode repetir {string.Join(", ", duplicate.Others.Select(o => $"\"{o.Name}\""))}: escolha só um.";
+            detail += $". May duplicate {string.Join(", ", duplicate.Others.Select(o => $"\"{o.Name}\""))}: choose only one.";
         return detail;
     }
 
@@ -102,7 +102,7 @@ public sealed partial class AppController
     {
         VirtualSource.Sdl => "SDL",
         VirtualSource.SteamInput => "Steam Input",
-        VirtualSource.LikelyEmulatedXbox360 => "provável DS4Windows/ViGEm",
-        _ => "física",
+        VirtualSource.LikelyEmulatedXbox360 => "likely DS4Windows/ViGEm",
+        _ => "physical",
     };
 }

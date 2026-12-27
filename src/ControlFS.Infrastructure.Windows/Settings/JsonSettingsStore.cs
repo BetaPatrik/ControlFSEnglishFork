@@ -32,17 +32,17 @@ public sealed class JsonSettingsStore(string directory) : ISettingsStore
         try
         {
             var info = new FileInfo(FilePath);
-            if (info.Length > MaxSettingsBytes) throw new InvalidDataException("Arquivo de configuração grande demais.");
-            var settings = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath), Options) ?? throw new InvalidDataException("Vazio.");
+            if (info.Length > MaxSettingsBytes) throw new InvalidDataException("Settings file is too large.");
+            var settings = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath), Options) ?? throw new InvalidDataException("Empty.");
             if (settings.SchemaVersion > AppSettings.CurrentSchemaVersion)
-                return new(new AppSettings(), false, "Configuração criada por versão mais nova; usando padrões sem sobrescrever o arquivo.");
+                return new(new AppSettings(), false, "Settings were created by a newer version; using defaults without overwriting the file.");
             return new(Migrate(settings), false, null);
         }
         catch (Exception ex) when (ex is JsonException or InvalidDataException or NotSupportedException)
         {
             var backup = FilePath + $".corrupt-{DateTime.UtcNow:yyyyMMddHHmmss}";
             try { File.Move(FilePath, backup); } catch (IOException) { }
-            return new(new AppSettings(), true, $"Configuração corrompida foi preservada em {Path.GetFileName(backup)} e os padrões foram restaurados.");
+            return new(new AppSettings(), true, $"Corrupted settings were preserved at {Path.GetFileName(backup)} and defaults were restored.");
         }
     }
 

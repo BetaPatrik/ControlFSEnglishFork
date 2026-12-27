@@ -163,7 +163,7 @@ public sealed class ControllerMappingWizard
     public void Skip(TimeSpan now)
     {
         if (!CanSkip) return;
-        Feedback = $"{Current!.Label}: sem botão";
+        Feedback = $"{Current!.Label}: no button";
         _advanceOnRelease = true;
         Phase = MappingPhase.WaitRelease;
         Touch(now);
@@ -177,7 +177,7 @@ public sealed class ControllerMappingWizard
         if (!_advanceOnRelease) StepIndex--;
         _bindings.Remove(Targets[StepIndex].Control);
         _advanceOnRelease = false;
-        Feedback = $"Refazendo: {Targets[StepIndex].Label}";
+        Feedback = $"Redoing: {Targets[StepIndex].Label}";
         Phase = MappingPhase.WaitRelease;
         Touch(now);
         CheckRelease(now);
@@ -197,7 +197,7 @@ public sealed class ControllerMappingWizard
         _advanceOnRelease = false;
         _test = null;
         LastTested = null;
-        Feedback = $"Refazendo: {Targets[index].Label}";
+        Feedback = $"Redoing: {Targets[index].Label}";
         Phase = MappingPhase.WaitRelease;
         Touch(now);
         CheckRelease(now);
@@ -211,7 +211,7 @@ public sealed class ControllerMappingWizard
     /// <summary>O rascunho como perfil (somente no teste, quando todos os passos obrigatórios têm entrada).</summary>
     public ControllerProfile BuildProfile()
     {
-        if (Phase != MappingPhase.Review) throw new InvalidOperationException("O perfil só existe depois de todos os passos.");
+        if (Phase != MappingPhase.Review) throw new InvalidOperationException("The profile only exists after all steps are completed.");
         var axes = _bindings.Values.Where(b => b.Kind == RawInputKind.Axis).Select(b => b.Index).Distinct().Order()
             .Select(i => _calibration.TryGetValue(i, out var c) ? c : new AxisCalibration(i, 0, AxisCalibration.DefaultDeadzone))
             .ToList();
@@ -230,7 +230,7 @@ public sealed class ControllerMappingWizard
     {
         if (!AtRest(ignoreAxes: true))
         {
-            Feedback = "Solte todos os botões e alavancas.";
+            Feedback = "Release all buttons and sticks.";
             RestartNeutral(now);
             return;
         }
@@ -240,7 +240,7 @@ public sealed class ControllerMappingWizard
         max = Math.Max(max, e.Value);
         if (max - min > 2 * _options.NeutralTolerance)
         {
-            Feedback = "Solte todos os botões e alavancas.";
+            Feedback = "Release all buttons and sticks.";
             RestartNeutral(now);
             return;
         }
@@ -278,7 +278,7 @@ public sealed class ControllerMappingWizard
                 Skip(now);
                 return;
             }
-            Feedback = $"Essa entrada já é \"{Label(control)}\". Solte e use outra.";
+            Feedback = $"That input is already mapped to \"{Label(control)}\". Release and use another.";
             _advanceOnRelease = false;
             Phase = MappingPhase.WaitRelease;
             return;

@@ -25,7 +25,7 @@ public sealed class LocalFileSystemProvider(string? networkShortcutsFolder = nul
             localLetters.Add(char.ToUpperInvariant(drive.Name[0]));
             var label = drive.Label;
             var name = string.IsNullOrWhiteSpace(label) ? drive.Name : $"{label} ({drive.Name.TrimEnd('\\', '/')})";
-            var detail = $"{DescribeType(drive.Type)} · {FormatSize(drive.Free)} livres de {FormatSize(drive.Total)}";
+            var detail = $"{DescribeType(drive.Type)} · {FormatSize(drive.Free)} free of {FormatSize(drive.Total)}";
             places.Add(new FileEntry("drive:" + drive.Name, name, EntryKind.Drive, FullPath: drive.Name, Detail: detail, Drive: KindOf(drive.Type),
                 Volume: new VolumeInfo(drive.Total, drive.Free, drive.Format)));
         }
@@ -45,13 +45,13 @@ public sealed class LocalFileSystemProvider(string? networkShortcutsFolder = nul
         {
             if (localLetters.Contains(mapped.Root[0])) continue; // conexão lembrada numa letra hoje usada por outra unidade
             var letter = mapped.Root.TrimEnd('\\');
-            var name = mapped.Share is { } share ? $"{NetworkPathPolicy.ShareName(share)} ({letter})" : $"Unidade de rede ({letter})";
-            var detail = (mapped.Connected ? "Rede" : "Rede · desconectada") + (mapped.Share is { } remote ? " · " + remote : string.Empty);
+            var name = mapped.Share is { } share ? $"{NetworkPathPolicy.ShareName(share)} ({letter})" : $"Network drive ({letter})";
+            var detail = (mapped.Connected ? "Network" : "Network · disconnected") + (mapped.Share is { } remote ? " · " + remote : string.Empty);
             yield return new FileEntry("drive:" + mapped.Root, name, EntryKind.Drive, FullPath: mapped.Root, Detail: detail, Drive: DriveKind.Network);
         }
         foreach (var shortcut in NetworkLocations.Shortcuts(networkShortcutsFolder ?? NetworkLocations.DefaultShortcutsFolder(), ShortcutReadTimeout))
             yield return new FileEntry("net:" + shortcut.Share, shortcut.Name, EntryKind.Drive, FullPath: shortcut.Share,
-                Detail: "Local de rede · " + shortcut.Share, Drive: DriveKind.Network);
+                Detail: "Network location · " + shortcut.Share, Drive: DriveKind.Network);
     }
 
     /// <summary>UNC ou letra de unidade de rede (GetDriveType: resposta local, sem contatar o servidor).</summary>
@@ -67,7 +67,7 @@ public sealed class LocalFileSystemProvider(string? networkShortcutsFolder = nul
         Task.Run(() =>
         {
             var dir = new DirectoryInfo(path);
-            if (!dir.Exists) throw new FileOperationException(OperationErrorKind.DestinationUnavailable, "A pasta não existe ou não está acessível.");
+            if (!dir.Exists) throw new FileOperationException(OperationErrorKind.DestinationUnavailable, "The folder does not exist or is not accessible.");
             var options = new EnumerationOptions
             {
                 IgnoreInaccessible = false,
@@ -93,11 +93,11 @@ public sealed class LocalFileSystemProvider(string? networkShortcutsFolder = nul
             }
             catch (UnauthorizedAccessException ex)
             {
-                throw new FileOperationException(OperationErrorKind.AccessDenied, "Permissão negada para listar esta pasta.", ex);
+                throw new FileOperationException(OperationErrorKind.AccessDenied, "Permission denied to list this folder.", ex);
             }
             catch (DirectoryNotFoundException ex)
             {
-                throw new FileOperationException(OperationErrorKind.DestinationUnavailable, "A pasta deixou de existir.", ex);
+                throw new FileOperationException(OperationErrorKind.DestinationUnavailable, "The folder no longer exists.", ex);
             }
             return new DirectoryListing(dir.FullName, entries, inaccessible);
         }, cancellationToken);
@@ -127,7 +127,7 @@ public sealed class LocalFileSystemProvider(string? networkShortcutsFolder = nul
     public FolderSize MeasureFolder(string path, IProgress<FolderSize>? progress, CancellationToken cancellationToken)
     {
         var root = Path.GetFullPath(path);
-        if (!Directory.Exists(root)) throw new FileOperationException(OperationErrorKind.DestinationUnavailable, "A pasta não existe ou não está acessível.");
+        if (!Directory.Exists(root)) throw new FileOperationException(OperationErrorKind.DestinationUnavailable, "The folder does not exist or is not accessible.");
         long bytes = 0, files = 0, folders = 0;
         var links = 0;
         var inaccessible = new List<string>();
@@ -158,7 +158,7 @@ public sealed class LocalFileSystemProvider(string? networkShortcutsFolder = nul
     public DiskUsage AnalyzeDiskUsage(string path, IProgress<FolderSize>? progress, CancellationToken cancellationToken)
     {
         var root = Path.GetFullPath(path);
-        if (!Directory.Exists(root)) throw new FileOperationException(OperationErrorKind.DestinationUnavailable, "A pasta não existe ou não está acessível.");
+        if (!Directory.Exists(root)) throw new FileOperationException(OperationErrorKind.DestinationUnavailable, "The folder does not exist or is not accessible.");
         long bytes = 0, files = 0, folders = 0;
         var links = 0;
         var inaccessible = new List<string>();
@@ -275,10 +275,10 @@ public sealed class LocalFileSystemProvider(string? networkShortcutsFolder = nul
     {
         var validation = WindowsNameRules.ValidateComponent(name);
         if (!validation.IsValid) throw new FileOperationException(OperationErrorKind.InvalidName, validation.Message);
-        if (!Directory.Exists(parentPath)) throw new FileOperationException(OperationErrorKind.DestinationUnavailable, "A pasta de destino não existe mais.");
+        if (!Directory.Exists(parentPath)) throw new FileOperationException(OperationErrorKind.DestinationUnavailable, "The destination folder no longer exists.");
         var target = Path.Join(parentPath, name);
         if (File.Exists(target) || Directory.Exists(target))
-            throw new FileOperationException(OperationErrorKind.AlreadyExists, $"Já existe um item chamado \"{name}\" nesta pasta.");
+            throw new FileOperationException(OperationErrorKind.AlreadyExists, $"An item named \"{name}\" already exists in this folder.");
         try
         {
             // Cria com nome temporário e renomeia: o rename falha se o alvo surgir nesse intervalo,
@@ -292,18 +292,18 @@ public sealed class LocalFileSystemProvider(string? networkShortcutsFolder = nul
             catch (IOException)
             {
                 Directory.Delete(temp);
-                throw new FileOperationException(OperationErrorKind.AlreadyExists, $"Já existe um item chamado \"{name}\" nesta pasta.");
+                throw new FileOperationException(OperationErrorKind.AlreadyExists, $"An item named \"{name}\" already exists in this folder.");
             }
             var info = new DirectoryInfo(target);
             return new FileEntry(info.Name, info.Name, EntryKind.Directory, Modified: info.LastWriteTime, FullPath: info.FullName);
         }
         catch (UnauthorizedAccessException ex)
         {
-            throw new FileOperationException(OperationErrorKind.AccessDenied, "Permissão negada para criar pasta aqui.", ex);
+            throw new FileOperationException(OperationErrorKind.AccessDenied, "Permission denied to create a folder here.", ex);
         }
         catch (PathTooLongException ex)
         {
-            throw new FileOperationException(OperationErrorKind.InvalidName, "Caminho longo demais para este destino.", ex);
+            throw new FileOperationException(OperationErrorKind.InvalidName, "Path is too long for this destination.", ex);
         }
     }
 
@@ -313,7 +313,7 @@ public sealed class LocalFileSystemProvider(string? networkShortcutsFolder = nul
         if (!OperatingSystem.IsWindows())
         {
             // Fora do Windows (desenvolvimento), expõe apenas a raiz e a pasta pessoal.
-            yield return ("/", "Raiz", DriveType.Fixed, 0, 0, null);
+            yield return ("/", "Root", DriveType.Fixed, 0, 0, null);
             yield break;
         }
         foreach (var d in DriveInfo.GetDrives())
@@ -347,9 +347,9 @@ public sealed class LocalFileSystemProvider(string? networkShortcutsFolder = nul
 
     private static string DescribeType(DriveType type) => KindOf(type) switch
     {
-        DriveKind.Removable => "Removível (USB)",
-        DriveKind.Network => "Rede",
-        DriveKind.Optical => "Óptica",
+        DriveKind.Removable => "Removable (USB)",
+        DriveKind.Network => "Network",
+        DriveKind.Optical => "Optical",
         _ => "Local",
     };
 

@@ -15,25 +15,25 @@ public sealed partial class AppController
     public ITerminalLauncher? Terminal { get; init; }
 
     private MenuItem? TerminalItem(PaneState pane, string section) => Terminal is null || pane.Location is not PhysicalLocation here ? null
-        : new MenuItem("Abrir terminal aqui…", () => ConfirmTerminal(here.FullPath),
-            Detail: "Windows Terminal (ou PowerShell) nesta pasta. Fica fora do ControlFS e não funciona com o controle.", Icon: ActionIcon.OpenExternal, Section: section);
+        : new MenuItem("Open terminal here…", () => ConfirmTerminal(here.FullPath),
+            Detail: "Windows Terminal (or PowerShell) in this folder. Opens outside ControlFS and does not work with a controller.", Icon: ActionIcon.OpenExternal, Section: section);
 
     private void ConfirmTerminal(string folder)
     {
-        var dialog = new DialogModal("Abrir terminal nesta pasta?", [("Pasta", folder)])
+        var dialog = new DialogModal("Open terminal in this folder?", [("Folder", folder)])
         {
-            Message = "O terminal é um programa do Windows fora do ControlFS: ele não funciona com o controle e precisa de um teclado " +
-                "(físico ou o teclado virtual do Windows). Nada é executado: ele só abre nesta pasta. Volte com Alt+Tab ou o botão do sistema.",
+            Message = "The terminal is a Windows app outside ControlFS: it does not work with a controller and needs a keyboard " +
+                "(physical or the Windows on-screen keyboard). Nothing is run: it simply opens in this folder. Return with Alt+Tab or the system button.",
             Icon = ActionIcon.OpenExternal,
         };
-        var cancel = new DialogOption("Cancelar", DialogOptionKind.Safe, () => CloseModal(dialog), icon: ActionIcon.Cancel);
+        var cancel = new DialogOption("Cancel", DialogOptionKind.Safe, () => CloseModal(dialog), icon: ActionIcon.Cancel);
         dialog.Options.Add(cancel);
-        dialog.Options.Add(new DialogOption("Abrir terminal", DialogOptionKind.Primary, () =>
+        dialog.Options.Add(new DialogOption("Open terminal", DialogOptionKind.Primary, () =>
         {
             CloseModal(dialog);
             LaunchTerminal(folder, withKeyboard: false);
         }, icon: ActionIcon.OpenExternal));
-        dialog.Options.Add(new DialogOption("Abrir terminal e o teclado virtual do Windows", DialogOptionKind.Primary, () =>
+        dialog.Options.Add(new DialogOption("Open terminal and Windows on-screen keyboard", DialogOptionKind.Primary, () =>
         {
             CloseModal(dialog);
             LaunchTerminal(folder, withKeyboard: true);
@@ -53,7 +53,7 @@ public sealed partial class AppController
         }
         catch (ShellException ex)
         {
-            ShowMessage("Não foi possível abrir o terminal", [("Pasta", folder)], ex.Message, icon: ActionIcon.Error);
+            ShowMessage("Could not open terminal", [("Folder", folder)], ex.Message, icon: ActionIcon.Error);
         }
     }
 }

@@ -21,11 +21,11 @@ public sealed partial class AppController
     {
         PhysicalLocation physical => FolderLabel(physical.FullPath),
         ArchiveLocation archive => Path.GetFileName(archive.ArchivePath),
-        SearchLocation search => $"Busca: {search.Query}",
-        RecycleBinLocation => "Lixeira",
-        ThisPcLocation => "Meu computador",
-        null when tab.RestoredPath is { } restored => FolderLabel(restored) + (tab.IsUnavailable ? " (indisponível)" : string.Empty),
-        _ => "Nova aba",
+        SearchLocation search => $"Search: {search.Query}",
+        RecycleBinLocation => "Recycle Bin",
+        ThisPcLocation => "This PC",
+        null when tab.RestoredPath is { } restored => FolderLabel(restored) + (tab.IsUnavailable ? " (unavailable)" : string.Empty),
+        _ => "New tab",
     };
 
     /// <summary>
@@ -59,7 +59,7 @@ public sealed partial class AppController
         return name.Length > 0 ? name : path;
     }
 
-    private string? NewTabUnavailable => _tabs.Count >= MaxTabs ? $"Limite de {MaxTabs} abas: feche uma primeiro." : null;
+    private string? NewTabUnavailable => _tabs.Count >= MaxTabs ? $"Limit of {MaxTabs} tabs: close one first." : null;
 
     /// <summary>Abre uma aba nova logo depois da atual, já ativa, em <paramref name="folder"/>.</summary>
     internal void OpenInNewTab(string folder)
@@ -76,7 +76,7 @@ public sealed partial class AppController
         ActiveTab++;
         Screen = Screen.Browser;
         Track(NavigateAsync(tab, new PhysicalLocation(folder), pushHistory: false));
-        StatusMessage = $"Aba {ActiveTab + 1} de {_tabs.Count}: {FolderLabel(folder)}.";
+        StatusMessage = $"Tab {ActiveTab + 1} of {_tabs.Count}: {FolderLabel(folder)}.";
     }
 
     /// <summary>Nova aba na última pasta do disco da aba atual (dentro de um compactado ou busca, a pasta de origem).</summary>
@@ -101,7 +101,7 @@ public sealed partial class AppController
         RememberClosedTab(tab, index);
         if (ActiveTab > index || ActiveTab >= _tabs.Count) ActiveTab = Math.Max(0, ActiveTab - 1);
         if (_tabs.Count < 2 && Browser.Region == PaneRegion.Tabs) Browser.Region = PaneRegion.List; // a faixa some com uma aba
-        StatusMessage = $"Aba \"{title}\" fechada.";
+        StatusMessage = $"Tab \"{title}\" closed.";
         if (Browser.Location is null) Screen = Screen.Home;
     }
 
@@ -115,16 +115,16 @@ public sealed partial class AppController
         if (_tabs.Count < 2 || FocusOnSecond || action is not (InputAction.PageUp or InputAction.PageDown)) return false; // no painel direito, os gatilhos paginam
         var step = action == InputAction.PageDown ? 1 : -1;
         SwitchTab((ActiveTab + step + _tabs.Count) % _tabs.Count, keepStripFocus: false);
-        StatusMessage = $"Aba {ActiveTab + 1} de {_tabs.Count}: {TabLabel(ActiveTab)}.";
+        StatusMessage = $"Tab {ActiveTab + 1} of {_tabs.Count}: {TabLabel(ActiveTab)}.";
         return true;
     }
 
     private void AddTabTriggerHints(List<Hint> hints)
     {
-        if (DualPaneActive) hints.Add(new(InputAction.SwitchPane, SecondPaneFocused ? "Painel esquerdo" : "Painel direito"));
+        if (DualPaneActive) hints.Add(new(InputAction.SwitchPane, SecondPaneFocused ? "Left pane" : "Right pane"));
         if (_tabs.Count < 2 || FocusOnSecond) return;
-        hints.Add(new(InputAction.PageUp, "Aba anterior"));
-        hints.Add(new(InputAction.PageDown, "Próxima aba"));
+        hints.Add(new(InputAction.PageUp, "Previous tab"));
+        hints.Add(new(InputAction.PageDown, "Next tab"));
     }
 
     private void SwitchTab(int index, bool keepStripFocus)
@@ -175,20 +175,20 @@ public sealed partial class AppController
         var fromStrip = Browser.Region == PaneRegion.Tabs && !FocusOnSecond;
         var items = new List<MenuItem>
         {
-            new("Nova aba", NewTabHere, NewTabUnavailable, Detail: "Abre a pasta atual numa aba nova.", Icon: ActionIcon.NewTab),
-            new("Duplicar aba", () => DuplicateTab(index), NewTabUnavailable, Detail: "Mesma pasta e histórico numa aba nova, sem as marcações.", Icon: ActionIcon.Copy),
-            new("Fechar aba", () => CloseTab(index), _tabs.Count <= 1 ? "É a única aba aberta." : null, Icon: ActionIcon.CloseTab),
-            new("Reabrir aba fechada", ReopenClosedTab, ReopenClosedTabUnavailable,
-                Detail: _closedTabs.Count > 0 ? $"“{TabTitle(_closedTabs[^1].Tab)}”, com o histórico dela." : null, Icon: ActionIcon.ReopenTab),
+            new("New tab", NewTabHere, NewTabUnavailable, Detail: "Opens the current folder in a new tab.", Icon: ActionIcon.NewTab),
+            new("Duplicate tab", () => DuplicateTab(index), NewTabUnavailable, Detail: "Same folder and history in a new tab, without selections.", Icon: ActionIcon.Copy),
+            new("Close tab", () => CloseTab(index), _tabs.Count <= 1 ? "This is the only open tab." : null, Icon: ActionIcon.CloseTab),
+            new("Reopen closed tab", ReopenClosedTab, ReopenClosedTabUnavailable,
+                Detail: _closedTabs.Count > 0 ? $"“{TabTitle(_closedTabs[^1].Tab)}”, with its history." : null, Icon: ActionIcon.ReopenTab),
         };
         if (_tabs.Count > 1)
             for (var i = 0; i < _tabs.Count; i++)
             {
                 var target = i;
-                items.Add(new MenuItem($"Aba {i + 1}: {TabLabel(i)}", () => SwitchTab(target, keepStripFocus: fromStrip),
-                    i == index ? "É a aba atual." : null, Icon: ActionIcon.Folder, Section: "Ir para a aba"));
+                items.Add(new MenuItem($"Tab {i + 1}: {TabLabel(i)}", () => SwitchTab(target, keepStripFocus: fromStrip),
+                    i == index ? "This is the current tab." : null, Icon: ActionIcon.Folder, Section: "Go to tab"));
             }
-        PushModal(new MenuModal($"Aba {index + 1} de {_tabs.Count}", items) { Icon = ActionIcon.Tabs });
+        PushModal(new MenuModal($"Tab {index + 1} of {_tabs.Count}", items) { Icon = ActionIcon.Tabs });
     }
 
     /// <summary>Mouse/toque numa aba: ativa a aba e volta o foco para a lista.</summary>
@@ -240,7 +240,7 @@ public sealed partial class AppController
         }
         tab.IsLoading = false;
         tab.IsUnavailable = true;
-        StatusMessage = $"Aba \"{FolderLabel(folder)}\" indisponível: a pasta não existe ou não está acessível. Ela mostra o início.";
+        StatusMessage = $"Tab \"{FolderLabel(folder)}\" unavailable: the folder does not exist or is not accessible. Showing Home.";
         if (ReferenceEquals(tab, Browser) && Screen == Screen.Browser) GoHome();
         else RaiseChanged();
     }
@@ -272,7 +272,7 @@ public sealed partial class AppController
         var restore = !Settings.RestoreTabs;
         UpdateSettings(s => restore ? s with { RestoreTabs = true } : s with { RestoreTabs = false, OpenTabs = [], ActiveOpenTab = 0 });
         SaveOpenTabs();
-        StatusMessage = restore ? "As abas abertas serão restauradas ao abrir o ControlFS." : "As abas não serão mais restauradas.";
+        StatusMessage = restore ? "Open tabs will be restored when ControlFS starts." : "Tabs will no longer be restored.";
     }
 
     // ---------- Abas fechadas recentemente (#52) ----------
@@ -292,7 +292,7 @@ public sealed partial class AppController
         if (_closedTabs.Count > MaxClosedTabs) _closedTabs.RemoveAt(0);
     }
 
-    private string? ReopenClosedTabUnavailable => _closedTabs.Count == 0 ? "Nenhuma aba foi fechada nesta sessão." : NewTabUnavailable;
+    private string? ReopenClosedTabUnavailable => _closedTabs.Count == 0 ? "No tab has been closed in this session." : NewTabUnavailable;
 
     /// <summary>Reabre a última aba fechada na posição que ela tinha, já ativa, com o local e o histórico dela.</summary>
     internal void ReopenClosedTab()
@@ -313,7 +313,7 @@ public sealed partial class AppController
         // A pasta pode ter mudado enquanto a aba estava fechada: relê (compactado e busca voltam como estavam).
         if (tab.Location is PhysicalLocation) Refresh(tab);
         Screen = tab.Location is null ? Screen.Home : Screen.Browser;
-        StatusMessage = $"Aba \"{TabTitle(tab)}\" reaberta ({ActiveTab + 1} de {_tabs.Count}).";
+        StatusMessage = $"Tab \"{TabTitle(tab)}\" reopened ({ActiveTab + 1} of {_tabs.Count}).";
     }
 
     // ---------- Duplicar aba (#53) ----------
@@ -335,7 +335,7 @@ public sealed partial class AppController
         Location? target = source.Location is SearchLocation or RecycleBinLocation or null ? source.LastValidPhysical : source.Location;
         if (target is null)
         {
-            StatusMessage = "Esta aba ainda não tem uma pasta para duplicar.";
+            StatusMessage = "This tab does not have a folder to duplicate yet.";
             return;
         }
         var copy = new PaneState(PaneMode.Browse)
@@ -353,6 +353,6 @@ public sealed partial class AppController
         ActiveTab = index + 1;
         Screen = Screen.Browser;
         Track(NavigateAsync(copy, target, pushHistory: false, focusId: target == source.Location ? source.List.FocusedId : null));
-        StatusMessage = $"Aba duplicada ({ActiveTab + 1} de {_tabs.Count}).";
+        StatusMessage = $"Tab duplicated ({ActiveTab + 1} of {_tabs.Count}).";
     }
 }

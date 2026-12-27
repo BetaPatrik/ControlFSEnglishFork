@@ -33,7 +33,7 @@ internal static class AppLog
         }
     }
 
-    /// <summary>Erro tratado e mostrado ao usuário com uma mensagem simples: a exceção original, para diagnóstico.</summary>
+    /// <summary>Error tratado e mostrado ao usuário com uma mensagem simples: a exceção original, para diagnóstico.</summary>
     public static void Error(Exception exception, string context) =>
         Write("startup.log", "ERROR", $"{context}: {exception.GetType().FullName} (HRESULT 0x{exception.HResult:X8}): {exception.Message}");
 
@@ -66,3 +66,9 @@ internal static class AppLog
         catch (UnauthorizedAccessException) { }
     }
 }
+
+
+
+
+
+

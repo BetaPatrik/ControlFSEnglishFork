@@ -29,11 +29,11 @@ public static partial class KnownFolders
         }
         // Fora do Windows, Downloads cai para ~/Downloads (apenas para desenvolvimento e testes).
         Add("Downloads", Downloads, Environment.SpecialFolder.UserProfile);
-        Add("Documentos", Documents, Environment.SpecialFolder.MyDocuments);
-        Add("Área de trabalho", Desktop, Environment.SpecialFolder.DesktopDirectory);
-        Add("Imagens", Pictures, Environment.SpecialFolder.MyPictures);
-        Add("Vídeos", Videos, Environment.SpecialFolder.MyVideos);
-        Add("Músicas", Music, Environment.SpecialFolder.MyMusic);
+        Add("Documents", Documents, Environment.SpecialFolder.MyDocuments);
+        Add("Desktop", Desktop, Environment.SpecialFolder.DesktopDirectory);
+        Add("Pictures", Pictures, Environment.SpecialFolder.MyPictures);
+        Add("Videos", Videos, Environment.SpecialFolder.MyVideos);
+        Add("Music", Music, Environment.SpecialFolder.MyMusic);
         return list;
     }
 

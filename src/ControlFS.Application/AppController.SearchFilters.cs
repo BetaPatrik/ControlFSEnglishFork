@@ -23,29 +23,29 @@ public sealed partial class AppController
             var index = items.Count;
             items.Add(new MenuItem(SearchFilter.TypeName(type) + (on ? " ✓" : string.Empty),
                 () => ApplySearchFilter(pane, search, filter with { Types = filter.Types ^ type }, index),
-                Detail: on ? "Filtrando por este tipo" : null, Icon: ActionIcon.Filter, Section: "Tipo"));
+                Detail: on ? "Filtering by this type" : null, Icon: ActionIcon.Filter, Section: "Type"));
         }
         MenuModal? filters = null;
         // Tamanho e data têm várias faixas escondidas: abrem o seletor (#261). O menu de filtros fica por baixo e, ao escolher, é
         // substituído por outro com o valor novo (Voltar no seletor volta a ele sem mudar nada).
         var sizeIndex = items.Count;
-        items.Add(ChoiceRow("Tamanho", filter.Size, SearchSizeChoices, size =>
+        items.Add(ChoiceRow("Size", filter.Size, SearchSizeChoices, size =>
         {
             if (filters is not null) CloseModal(filters);
             ApplySearchFilter(pane, search, filter with { Size = size }, sizeIndex);
-        }, ActionIcon.Sort, section: "Tamanho e data", detail: "Faixa de tamanho dos resultados.", context: "Filtros"));
+        }, ActionIcon.Sort, section: "Size and date", detail: "Size range of results.", context: "Filters"));
         var dateIndex = items.Count;
-        items.Add(ChoiceRow("Modificado", filter.Date, SearchDateChoices, date =>
+        items.Add(ChoiceRow("Modified", filter.Date, SearchDateChoices, date =>
         {
             if (filters is not null) CloseModal(filters);
             ApplySearchFilter(pane, search, filter with { Date = date }, dateIndex);
-        }, ActionIcon.Recent, section: "Tamanho e data", detail: "Período da última modificação.", context: "Filtros"));
+        }, ActionIcon.Recent, section: "Size and date", detail: "Last modified period.", context: "Filters"));
         var clearIndex = items.Count;
-        items.Add(new MenuItem("Limpar filtros", () => ApplySearchFilter(pane, search, SearchFilter.None, clearIndex),
-            filter.IsActive ? null : "Nenhum filtro ativo.", Icon: ActionIcon.ClearFilter, Section: "Busca"));
-        items.Add(new MenuItem("Outras ações da busca…", () => ShowSearchMenu(pane, search), Detail: "Mostrar na pasta, nova busca, subpastas, propriedades.", Icon: ActionIcon.Search, Section: "Busca"));
+        items.Add(new MenuItem("Clear filters", () => ApplySearchFilter(pane, search, SearchFilter.None, clearIndex),
+            filter.IsActive ? null : "No active filter.", Icon: ActionIcon.ClearFilter, Section: "Search"));
+        items.Add(new MenuItem("More search actions…", () => ShowSearchMenu(pane, search), Detail: "Show in folder, new search, subfolders, properties.", Icon: ActionIcon.Search, Section: "Search"));
         var visible = search.VisibleResults().Count();
-        filters = new MenuModal($"Filtros ({visible} de {search.ResultCount})", items) { Icon = ActionIcon.Filter, FocusIndex = Math.Clamp(focus, 0, items.Count - 1) };
+        filters = new MenuModal($"Filters ({visible} of {search.ResultCount})", items) { Icon = ActionIcon.Filter, FocusIndex = Math.Clamp(focus, 0, items.Count - 1) };
         PushModal(filters);
     }
 

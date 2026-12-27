@@ -20,35 +20,35 @@ internal static class ErrorMapper
     {
         FileOperationException f => (f.Kind, f.Message),
         ArchiveAccessException a => (a.Kind, a.Message),
-        OperationCanceledException => (OperationErrorKind.Cancelled, "Operação cancelada."),
+        OperationCanceledException => (OperationErrorKind.Cancelled, "Operation canceled."),
         CryptographicException c when c.Message.Contains("No password", StringComparison.OrdinalIgnoreCase) =>
-            (OperationErrorKind.PasswordRequired, "O arquivo está protegido por senha."),
+            (OperationErrorKind.PasswordRequired, "The archive is password-protected."),
         CryptographicException c when c.Message.Contains("did not match", StringComparison.OrdinalIgnoreCase) =>
-            (OperationErrorKind.WrongPassword, "Senha incorreta."),
+            (OperationErrorKind.WrongPassword, "Incorrect password."),
         // WinZip AES: o verificador de 2 bytes derivado da senha não confere (SharpCompress lança "bad password").
         InvalidFormatException f when f.Message.Contains("bad password", StringComparison.OrdinalIgnoreCase) =>
-            (OperationErrorKind.WrongPassword, "Senha incorreta."),
-        CryptographicException => (OperationErrorKind.WrongPasswordOrCorrupt, "Senha incorreta ou dados corrompidos (o motor não distingue)."),
+            (OperationErrorKind.WrongPassword, "Incorrect password."),
+        CryptographicException => (OperationErrorKind.WrongPasswordOrCorrupt, "Incorrect password or corrupt data (the engine cannot distinguish)."),
         MultiVolumeExtractionException or MultipartStreamRequiredException =>
-            (OperationErrorKind.MissingVolume, "O arquivo faz parte de um conjunto de volumes; volume ausente ou não suportado."),
-        IncompleteArchiveException => (OperationErrorKind.Corrupt, "Arquivo incompleto ou truncado."),
+            (OperationErrorKind.MissingVolume, "The archive is part of a volume set; missing or unsupported volume."),
+        IncompleteArchiveException => (OperationErrorKind.Corrupt, "Incomplete or truncated archive."),
         NotSupportedException or ArgumentException when ex.Message.Contains("support", StringComparison.OrdinalIgnoreCase) =>
-            (OperationErrorKind.UnsupportedMethod, "Método de compressão ou recurso não suportado."),
+            (OperationErrorKind.UnsupportedMethod, "Unsupported compression method or feature."),
         SharpCompressException or InvalidDataException or EndOfStreamException =>
             entryEncrypted
-                ? (OperationErrorKind.WrongPasswordOrCorrupt, "Senha incorreta ou dados corrompidos (o motor não distingue).")
-                : (OperationErrorKind.Corrupt, "Arquivo corrompido ou formato inválido."),
-        UnauthorizedAccessException => (OperationErrorKind.AccessDenied, "Permissão negada."),
-        DirectoryNotFoundException or DriveNotFoundException => (OperationErrorKind.DestinationUnavailable, "Destino indisponível (pasta ou unidade removida?)."),
+                ? (OperationErrorKind.WrongPasswordOrCorrupt, "Incorrect password or corrupt data (the engine cannot distinguish).")
+                : (OperationErrorKind.Corrupt, "Corrupt archive or invalid format."),
+        UnauthorizedAccessException => (OperationErrorKind.AccessDenied, "Permission denied."),
+        DirectoryNotFoundException or DriveNotFoundException => (OperationErrorKind.DestinationUnavailable, "Destination unavailable (folder or drive removed?)."),
         IOException io when io.HResult is ErrorDiskFull or ErrorHandleDiskFull or UnixEnospc =>
-            (OperationErrorKind.InsufficientSpace, "Espaço insuficiente no destino."),
+            (OperationErrorKind.InsufficientSpace, "Insufficient space at destination."),
         _ => Friendly(ex),
     };
 
     /// <summary>Demais erros do sistema: a categoria legível do tradutor único (o texto cru só no log).</summary>
     private static (OperationErrorKind Kind, string Message) Friendly(Exception ex)
     {
-        var error = UserErrors.Describe(ex, "Compactado");
+        var error = UserErrors.Describe(ex, "Archive");
         return (UserErrors.OperationKind(error.Kind), error.Text);
     }
 }

@@ -35,17 +35,17 @@ public sealed partial class AppController
 
     private static IReadOnlyList<Choice<BatchRenameMode>> BatchModeChoices { get; } =
     [
-        new(BatchRenameMode.Numbering, "Numeração", "Um nome base e um número em sequência: Foto 001, Foto 002…"),
-        new(BatchRenameMode.FindReplace, "Localizar e substituir", "Troca um trecho do nome por outro."),
-        new(BatchRenameMode.PrefixSuffix, "Prefixo e sufixo", "Acrescenta um texto antes ou depois do nome."),
-        new(BatchRenameMode.Case, "Maiúsculas e minúsculas", "Só muda a caixa das letras."),
+        new(BatchRenameMode.Numbering, "Numbering", "A base name and a sequential number: Photo 001, Photo 002…"),
+        new(BatchRenameMode.FindReplace, "Find and replace", "Replaces part of the name with another."),
+        new(BatchRenameMode.PrefixSuffix, "Prefix and suffix", "Adds text before or after the name."),
+        new(BatchRenameMode.Case, "Letter case", "Only changes uppercase/lowercase letters."),
     ];
 
     private static IReadOnlyList<Choice<BatchRenameCase>> BatchCaseChoices { get; } =
     [
-        new(BatchRenameCase.Lower, "minúsculas"),
-        new(BatchRenameCase.Upper, "MAIÚSCULAS"),
-        new(BatchRenameCase.Title, "Iniciais Maiúsculas"),
+        new(BatchRenameCase.Lower, "lowercase"),
+        new(BatchRenameCase.Upper, "UPPERCASE"),
+        new(BatchRenameCase.Title, "Title Case"),
     ];
 
     private static string ModeLabel(BatchRenameMode mode) => BatchModeChoices.First(c => c.Value == mode).Label;
@@ -72,10 +72,10 @@ public sealed partial class AppController
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or FileOperationException)
         {
-            ShowError("Não foi possível renomear em lote", [("Pasta", folder)], ex, "Renomear em lote");
+            ShowError("Couldn't batch rename", [("Folder", folder)], ex, "Batch rename");
             return;
         }
-        var dialog = new DialogModal($"Renomear {Plural.Of(sources.Count, "item", "itens")}", []) { Icon = ActionIcon.Rename };
+        var dialog = new DialogModal($"Rename {Plural.Of(sources.Count, "item", "items")}", []) { Icon = ActionIcon.Rename };
         var session = new BatchRenameSession(pane, folder, sources, existing, dialog)
         {
             Options = new BatchRenameOptions { BaseName = Path.GetFileName(Path.TrimEndingDirectorySeparator(folder)) },
@@ -93,18 +93,18 @@ public sealed partial class AppController
         session.Plan = plan;
         var dialog = session.Dialog;
 
-        var lines = new List<(string, string)> { ("Modo", ModeLabel(options.Mode)) };
-        var parts = new List<string> { $"{plan.RenameCount} {Plural.Word(plan.RenameCount, "muda", "mudam")} de nome" };
+        var lines = new List<(string, string)> { ("Mode", ModeLabel(options.Mode)) };
+        var parts = new List<string> { $"{plan.RenameCount} will be renamed" };
         var unchanged = plan.Items.Count(i => i.IsUnchanged);
-        if (unchanged > 0) parts.Add($"{unchanged} sem mudança");
-        if (plan.ProblemCount > 0) parts.Add($"{plan.ProblemCount} com problema");
-        lines.Add(("Resultado", string.Join(" · ", parts)));
+        if (unchanged > 0) parts.Add($"{unchanged} unchanged");
+        if (plan.ProblemCount > 0) parts.Add($"{plan.ProblemCount} with problems");
+        lines.Add(("Result", string.Join(" · ", parts)));
         var shown = plan.Items.Where(i => i.Problem is not null).Take(BatchRenamePreviewLines).ToList();
         shown.AddRange(plan.Items.Where(i => i.Problem is null).Take(BatchRenamePreviewLines - shown.Count));
         // Na ordem da lista (a numeração fica legível); problemas sempre entram na parte visível.
         foreach (var item in plan.Items.Where(shown.Contains))
-            lines.Add((item.OldName, item.Problem is { } problem ? $"⚠ {item.NewName}: {problem}" : item.IsUnchanged ? "(sem mudança)" : "→ " + item.NewName));
-        if (plan.Items.Count > shown.Count) lines.Add(("…", $"e mais {Plural.Of(plan.Items.Count - shown.Count, "item", "itens")}"));
+            lines.Add((item.OldName, item.Problem is { } problem ? $"⚠ {item.NewName}: {problem}" : item.IsUnchanged ? "(unchanged)" : "→ " + item.NewName));
+        if (plan.Items.Count > shown.Count) lines.Add(("…", $"and {Plural.Of(plan.Items.Count - shown.Count, "more item", "more items")}"));
         dialog.Lines = lines;
         dialog.Message = plan.BlockedReason;
 
@@ -117,33 +117,33 @@ public sealed partial class AppController
             RaiseChanged();
         }
         // Modo e caixa têm várias alternativas escondidas: abrem o seletor (#261).
-        dialog.Options.Add(ChoiceOption("Modo", () => session.Options.Mode, BatchModeChoices, mode => Change(o => o with { Mode = mode }), ActionIcon.Settings, "Renomear em lote"));
+        dialog.Options.Add(ChoiceOption("Mode", () => session.Options.Mode, BatchModeChoices, mode => Change(o => o with { Mode = mode }), ActionIcon.Settings, "Batch rename"));
         switch (options.Mode)
         {
             case BatchRenameMode.Numbering:
-                dialog.Options.Add(TextOption(session, "Nome base", options.BaseName, (o, v) => o with { BaseName = v }));
-                dialog.Options.Add(new DialogOption($"Começar em: {options.Start}", DialogOptionKind.Primary, () => EditBatchNumber(session), icon: ActionIcon.Keyboard));
-                dialog.Options.Add(new DialogOption($"Dígitos: {options.Digits}", DialogOptionKind.Primary,
+                dialog.Options.Add(TextOption(session, "Base name", options.BaseName, (o, v) => o with { BaseName = v }));
+                dialog.Options.Add(new DialogOption($"Start at: {options.Start}", DialogOptionKind.Primary, () => EditBatchNumber(session), icon: ActionIcon.Keyboard));
+                dialog.Options.Add(new DialogOption($"Digits: {options.Digits}", DialogOptionKind.Primary,
                     () => Change(o => o with { Digits = o.Digits % 6 + 1 }), icon: ActionIcon.Settings));
                 break;
             case BatchRenameMode.FindReplace:
-                dialog.Options.Add(TextOption(session, "Localizar", options.Find, (o, v) => o with { Find = v }));
-                dialog.Options.Add(TextOption(session, "Substituir por", options.Replace, (o, v) => o with { Replace = v }));
-                dialog.Options.Add(new DialogOption("Diferenciar maiúsculas e minúsculas", DialogOptionKind.Toggle,
+                dialog.Options.Add(TextOption(session, "Find", options.Find, (o, v) => o with { Find = v }));
+                dialog.Options.Add(TextOption(session, "Replace with", options.Replace, (o, v) => o with { Replace = v }));
+                dialog.Options.Add(new DialogOption("Match case", DialogOptionKind.Toggle,
                     () => Change(o => o with { MatchCase = !o.MatchCase })) { IsChecked = options.MatchCase });
                 break;
             case BatchRenameMode.PrefixSuffix:
-                dialog.Options.Add(TextOption(session, "Prefixo", options.Prefix, (o, v) => o with { Prefix = v }));
-                dialog.Options.Add(TextOption(session, "Sufixo", options.Suffix, (o, v) => o with { Suffix = v }));
+                dialog.Options.Add(TextOption(session, "Prefix", options.Prefix, (o, v) => o with { Prefix = v }));
+                dialog.Options.Add(TextOption(session, "Suffix", options.Suffix, (o, v) => o with { Suffix = v }));
                 break;
             default:
-                dialog.Options.Add(ChoiceOption("Converter para", () => session.Options.Case, BatchCaseChoices, value => Change(o => o with { Case = value }), ActionIcon.Settings, "Renomear em lote"));
+                dialog.Options.Add(ChoiceOption("Convert to", () => session.Options.Case, BatchCaseChoices, value => Change(o => o with { Case = value }), ActionIcon.Settings, "Batch rename"));
                 break;
         }
-        var apply = new DialogOption(plan.BlockedReason is null ? $"Renomear {Plural.Of(plan.RenameCount, "item", "itens")}" : "Renomear (bloqueado)",
+        var apply = new DialogOption(plan.BlockedReason is null ? $"Rename {Plural.Of(plan.RenameCount, "item", "items")}" : "Rename (blocked)",
             DialogOptionKind.Primary, () => ApplyBatchRename(session), icon: ActionIcon.Rename);
         dialog.Options.Add(apply);
-        var cancel = new DialogOption("Cancelar", DialogOptionKind.Safe, () => CloseModal(dialog), icon: ActionIcon.Cancel);
+        var cancel = new DialogOption("Cancel", DialogOptionKind.Safe, () => CloseModal(dialog), icon: ActionIcon.Cancel);
         dialog.Options.Add(cancel);
         dialog.BackOption = cancel;
         dialog.StartOption = apply;
@@ -152,7 +152,7 @@ public sealed partial class AppController
 
     /// <summary>Campo de texto do padrão: abre o teclado virtual; vazio é permitido (ex.: sem prefixo).</summary>
     private DialogOption TextOption(BatchRenameSession session, string label, string value, Func<BatchRenameOptions, string, BatchRenameOptions> set) =>
-        new($"{label}: {(value.Length == 0 ? "(vazio)" : $"\"{value}\"")}", DialogOptionKind.Primary, () =>
+        new($"{label}: {(value.Length == 0 ? "(empty)" : $"\"{value}\"")}", DialogOptionKind.Primary, () =>
         {
             var keyboard = new VirtualKeyboard(TextFieldKind.Generic, label, value, validator: ValidatePatternText, maxLength: Core.Policies.WindowsNameRules.MaxComponentLength);
             KeyboardModal? modal = null;
@@ -170,15 +170,15 @@ public sealed partial class AppController
     private static string? ValidatePatternText(string text)
     {
         foreach (var c in text)
-            if ("<>:\"/\\|?*".Contains(c, StringComparison.Ordinal)) return $"\"{c}\" não é permitido em nomes de arquivo do Windows.";
+            if ("<>:\"/\\|?*".Contains(c, StringComparison.Ordinal)) return $"\"{c}\" is not allowed in Windows file names.";
         return null;
     }
 
     private void EditBatchNumber(BatchRenameSession session)
     {
-        var keyboard = new VirtualKeyboard(TextFieldKind.Generic, "Começar em", session.Options.Start.ToString(System.Globalization.CultureInfo.InvariantCulture),
+        var keyboard = new VirtualKeyboard(TextFieldKind.Generic, "Start at", session.Options.Start.ToString(System.Globalization.CultureInfo.InvariantCulture),
             validator: t => int.TryParse(t, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var n) && n <= 999_999
-                ? null : "Digite um número inteiro de 0 a 999999.", maxLength: 6);
+                ? null : "Enter a whole number from 0 to 999999.", maxLength: 6);
         KeyboardModal? modal = null;
         modal = new KeyboardModal(keyboard, k =>
         {
@@ -206,7 +206,7 @@ public sealed partial class AppController
     {
         if (_fileOps is null) return;
         var ops = _fileOps;
-        var item = Operations.Enqueue($"Renomear {Plural.Of(run.Pairs.Count, "item", "itens")}", OperationKind.Rename, async (op, ct) =>
+        var item = Operations.Enqueue($"Rename {Plural.Of(run.Pairs.Count, "item", "items")}", OperationKind.Rename, async (op, ct) =>
         {
             var results = new List<ItemResult>();
             var done = 0;
@@ -215,14 +215,14 @@ public sealed partial class AppController
                 var name = Path.GetFileName(path);
                 if (ct.IsCancellationRequested)
                 {
-                    results.Add(new ItemResult(name, ItemOutcome.NotProcessed, Message: "Não processado.") { SourcePath = path });
+                    results.Add(new ItemResult(name, ItemOutcome.NotProcessed, Message: "Not processed.") { SourcePath = path });
                     continue;
                 }
                 Operations.ReportProgress(op, new OperationProgress(name, done, run.Pairs.Count, 0, null));
                 try
                 {
                     var renamed = await Task.Run(() => ops.Rename(path, newName), CancellationToken.None);
-                    results.Add(new ItemResult(name, ItemOutcome.Succeeded, Message: $"Renomeado para \"{renamed.Name}\".",
+                    results.Add(new ItemResult(name, ItemOutcome.Succeeded, Message: $"Renamed to \"{renamed.Name}\".",
                         FinalPath: renamed.FullPath ?? Path.Join(run.Folder, newName)) { SourcePath = path });
                 }
                 catch (FileOperationException ex)
@@ -239,7 +239,7 @@ public sealed partial class AppController
         item.Source = run.Folder;
         item.Destination = run.Folder;
         _batchRenames[item.Id] = run;
-        StatusMessage = $"{item.Title}: iniciado.";
+        StatusMessage = $"{item.Title}: started.";
         RaiseChanged();
     }
 
@@ -264,24 +264,24 @@ public sealed partial class AppController
         }
         if (result.FinalState == OperationState.Completed)
         {
-            SetStatus($"{Plural.Of(renamed.Count, "item renomeado", "itens renomeados")}. Menu → Desfazer volta os nomes.");
+            SetStatus($"{Plural.Of(renamed.Count, "item renamed", "items renamed")}. Menu → Undo restores the previous names.");
             return;
         }
-        var lines = new List<(string, string)> { ("Renomeados", renamed.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)) };
+        var lines = new List<(string, string)> { ("Renamed", renamed.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)) };
         foreach (var problem in result.Items.Where(i => i.Outcome != ItemOutcome.Succeeded).Take(6))
             lines.Add(("• " + problem.Name, problem.Message ?? problem.Error.ToString()));
-        var dialog = new DialogModal(result.FinalState == OperationState.Failed ? "Renomear: falhou" : "Renomear: concluído com avisos", lines)
+        var dialog = new DialogModal(result.FinalState == OperationState.Failed ? "Rename: failed" : "Rename: completed with warnings", lines)
         {
             Message = result.Message,
             Icon = ResultIcon(result.FinalState),
         };
         if (undo is not null)
-            dialog.Options.Add(new DialogOption("Desfazer", DialogOptionKind.Primary, () =>
+            dialog.Options.Add(new DialogOption("Undo", DialogOptionKind.Primary, () =>
             {
                 CloseModal(dialog);
                 ConfirmUndo(undo);
             }, icon: ActionIcon.Undo));
-        var close = new DialogOption("Fechar", DialogOptionKind.Safe, () => CloseModal(dialog), icon: ActionIcon.Close);
+        var close = new DialogOption("Close", DialogOptionKind.Safe, () => CloseModal(dialog), icon: ActionIcon.Close);
         dialog.Options.Add(close);
         dialog.BackOption = close;
         ShowOperationResult(dialog);

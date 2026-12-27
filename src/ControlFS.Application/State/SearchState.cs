@@ -52,17 +52,17 @@ public sealed class SearchState(SearchLocation location)
     {
         get
         {
-            var count = Results.Count == 1 ? "1 resultado" : $"{Results.Count} resultados";
-            if (Filter.IsActive) count = $"{VisibleResults().Count()} de {count} (filtros: {Filter.Describe()})";
+            var count = Results.Count == 1 ? "1 result" : $"{Results.Count} results";
+            if (Filter.IsActive) count = $"{VisibleResults().Count()} of {count} (filters: {Filter.Describe()})";
             var text = Status switch
             {
-                SearchStatus.Running => $"Buscando… {count} até agora (parcial)",
-                SearchStatus.Cancelled => $"Busca cancelada: {count} (parcial)",
-                SearchStatus.LimitReached => $"Busca interrompida no limite de {count}: refine o termo",
-                SearchStatus.Failed => "Não foi possível ler a pasta da busca",
-                _ => $"Busca concluída: {count}",
+                SearchStatus.Running => $"Searching… {count} so far (partial)",
+                SearchStatus.Cancelled => $"Search cancelled: {count} (partial)",
+                SearchStatus.LimitReached => $"Search stopped at limit of {count}: refine your query",
+                SearchStatus.Failed => "Could not read the search folder",
+                _ => $"Search completed: {count}",
             };
-            if (Skipped.Count > 0) text += $" · {Plural.Of(Skipped.Count, "pasta sem permissão ou inacessível foi pulada", "pastas sem permissão ou inacessíveis foram puladas")}";
+            if (Skipped.Count > 0) text += $" · {Plural.Of(Skipped.Count, "folder without permission or inaccessible was skipped", "folders without permission or inaccessible were skipped")}";
             return text + ".";
         }
     }

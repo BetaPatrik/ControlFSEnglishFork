@@ -12,3 +12,5 @@
     <ProjectReference Include="..\ControlFS.Core\ControlFS.Core.csproj" />
   </ItemGroup>
 </Project>
+
+

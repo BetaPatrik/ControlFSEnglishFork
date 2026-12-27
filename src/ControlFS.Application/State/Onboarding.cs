@@ -31,7 +31,7 @@ public sealed record OnboardingOption(string Label, Action Execute, ActionIcon I
 /// </summary>
 public sealed class OnboardingModal : Modal
 {
-    internal OnboardingModal(bool replay) : base("Boas-vindas ao ControlFS")
+    internal OnboardingModal(bool replay) : base("Welcome to ControlFS")
     {
         Icon = ActionIcon.Help;
         IsReplay = replay;

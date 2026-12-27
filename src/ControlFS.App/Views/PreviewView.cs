@@ -40,21 +40,21 @@ public static partial class ModalView
     private static Border BuildImagePreview(AppController app, ImagePreviewModal modal)
     {
         var entry = modal.Current;
-        var details = new List<string> { $"{modal.Index + 1} de {modal.Images.Count}" };
+        var details = new List<string> { $"{modal.Index + 1} of {modal.Images.Count}" };
         if (modal.Info is { } info) details.Add($"{info.Width} × {info.Height} · {info.Format.ToString().ToUpperInvariant()}");
         if (modal.Image is not null) details.Add(string.Create(CultureInfo.CurrentCulture, $"zoom {modal.Zoom * 100:0}%"));
-        if (modal.HintsFaded) details.Add("qualquer botão mostra os comandos");
+        if (modal.HintsFaded) details.Add("press any button to show commands");
         var header = Header(entry.Name, modal.Icon, string.Join(" · ", details));
         var (boxWidth, boxHeight) = PreviewBox(app, header);
         var area = PreviewArea(boxWidth, boxHeight);
         if (modal.Image is { } image)
         {
-            var described = modal.Info is { } i ? $"{i.Width} por {i.Height} pixels" : string.Empty;
-            area.Children.Add(ZoomedImage(image, modal, boxWidth, boxHeight, $"Imagem {entry.Name}, {described}, {modal.Index + 1} de {modal.Images.Count}"));
+            var described = modal.Info is { } i ? $"{i.Width} by {i.Height} pixels" : string.Empty;
+            area.Children.Add(ZoomedImage(image, modal, boxWidth, boxHeight, $"Image {entry.Name}, {described}, {modal.Index + 1} of {modal.Images.Count}"));
         }
         else
         {
-            area.Children.Add(modal.IsLoading ? PreviewMessage("Carregando imagem…", error: false) : PreviewMessage(modal.Error ?? "Não foi possível mostrar esta imagem.", error: true));
+            area.Children.Add(modal.IsLoading ? PreviewMessage("Loading image…", error: false) : PreviewMessage(modal.Error ?? "Could not display this image.", error: true));
         }
         return Panel(app, header, area, modal.Size, scroll: false, fadedHints: modal.HintsFaded);
     }
@@ -128,19 +128,19 @@ public static partial class ModalView
     {
         var details = new List<string>();
         if (modal.PageCount > 0)
-            details.Add(string.Create(CultureInfo.CurrentCulture, $"página {modal.PageIndex + 1} de {modal.PageCount}") +
-                (modal.TotalPages > modal.PageCount ? string.Create(CultureInfo.CurrentCulture, $" (o PDF tem {modal.TotalPages})") : string.Empty));
+            details.Add(string.Create(CultureInfo.CurrentCulture, $"page {modal.PageIndex + 1} of {modal.PageCount}") +
+                (modal.TotalPages > modal.PageCount ? string.Create(CultureInfo.CurrentCulture, $" (PDF has {modal.TotalPages})") : string.Empty));
         if (modal.Page is not null) details.Add(string.Create(CultureInfo.CurrentCulture, $"zoom {modal.Zoom * 100:0}%"));
-        if (modal.HintsFaded) details.Add("qualquer botão mostra os comandos");
+        if (modal.HintsFaded) details.Add("press any button to show commands");
         var header = Header(modal.Entry.Name, modal.Icon, details.Count > 0 ? string.Join(" · ", details) : null);
         var (boxWidth, boxHeight) = PreviewBox(app, header);
         var area = PreviewArea(boxWidth, boxHeight);
         if (modal.Page is { } page)
-            area.Children.Add(ZoomedImage(page, modal, boxWidth, boxHeight, string.Create(CultureInfo.CurrentCulture, $"PDF {modal.Entry.Name}, página {modal.PageIndex + 1} de {modal.PageCount}")));
+            area.Children.Add(ZoomedImage(page, modal, boxWidth, boxHeight, string.Create(CultureInfo.CurrentCulture, $"PDF {modal.Entry.Name}, page {modal.PageIndex + 1} of {modal.PageCount}")));
         else if (modal.Error is { } error)
-            area.Children.Add(PreviewMessage(modal.NeedsPassword ? error + " Confirme para digitar a senha." : error, error: true));
+            area.Children.Add(PreviewMessage(modal.NeedsPassword ? error + " Confirm to enter the password." : error, error: true));
         else
-            area.Children.Add(PreviewMessage(modal.PageCount > 0 ? "Desenhando a página…" : "Abrindo PDF…", error: false));
+            area.Children.Add(PreviewMessage(modal.PageCount > 0 ? "Rendering page…" : "Opening PDF…", error: false));
         return Panel(app, header, area, modal.Size, scroll: false, fadedHints: modal.HintsFaded);
     }
 
@@ -157,22 +157,22 @@ public static partial class ModalView
 
     private static string StateLabel(MediaStatus status) => status.State switch
     {
-        MediaPlaybackState.Opening => "Abrindo…",
-        MediaPlaybackState.Buffering => "Carregando…",
-        MediaPlaybackState.Playing => "▶ Tocando",
-        MediaPlaybackState.Paused => "⏸ Pausado",
-        MediaPlaybackState.Ended => "Fim",
+        MediaPlaybackState.Opening => "Opening…",
+        MediaPlaybackState.Buffering => "Buffering…",
+        MediaPlaybackState.Playing => "▶ Playing",
+        MediaPlaybackState.Paused => "⏸ Paused",
+        MediaPlaybackState.Ended => "Ended",
         _ => string.Empty,
     };
 
     private static string VolumeLabel(MediaStatus status) =>
-        status.IsMuted ? "Sem som" : string.Create(CultureInfo.CurrentCulture, $"Volume {status.Volume * 100:0}%");
+        status.IsMuted ? "Muted" : string.Create(CultureInfo.CurrentCulture, $"Volume {status.Volume * 100:0}%");
 
     /// <summary>Áudio (#60): estado, tempo decorrido/total, barra de progresso e volume, legíveis de longe.</summary>
     private static Border BuildAudioPreview(AppController app, AudioPreviewModal modal)
     {
         var status = modal.Status;
-        var header = Header(modal.Entry.Name, modal.Icon, "Áudio · " + modal.Entry.Extension.TrimStart('.').ToUpperInvariant());
+        var header = Header(modal.Entry.Name, modal.Icon, "Audio · " + modal.Entry.Extension.TrimStart('.').ToUpperInvariant());
         var body = new StackPanel { Spacing = Theme.SpaceM, Padding = new Thickness(0, Theme.SpaceS, 0, Theme.SpaceS) };
         if (modal.DisplayError is { } error)
         {
@@ -208,13 +208,13 @@ public static partial class ModalView
         var editor = modal.Editor;
         var count = modal.DisplayLineCount;
         string? Details(int pageLines) => editor is not null
-            ? string.Create(CultureInfo.CurrentCulture, $"Editando · {editor.Document.EncodingName} · {count:N0} linhas · linha {editor.Cursor + 1:N0}") +
-                (editor.IsModified ? " · modificado (Start salva)" : " · sem alterações")
+            ? string.Create(CultureInfo.CurrentCulture, $"Editing · {editor.Document.EncodingName} · {count:N0} lines · line {editor.Cursor + 1:N0}") +
+                (editor.IsModified ? " · modified (Start saves)" : " · no changes")
             : document is null ? null
             : string.Create(CultureInfo.CurrentCulture,
-                $"{document.EncodingName} · {document.Lines.Count:N0} linhas · mostrando {(document.Lines.Count == 0 ? 0 : modal.Top + 1):N0}–{Math.Min(document.Lines.Count, modal.Top + pageLines):N0}") +
-                (modal.Column > 0 ? string.Create(CultureInfo.CurrentCulture, $" · a partir da coluna {modal.Column + 1}") : string.Empty) +
-                (modal.Monospace ? " · fonte fixa" : " · fonte proporcional");
+                $"{document.EncodingName} · {document.Lines.Count:N0} lines · showing {(document.Lines.Count == 0 ? 0 : modal.Top + 1):N0}–{Math.Min(document.Lines.Count, modal.Top + pageLines):N0}") +
+                (modal.Column > 0 ? string.Create(CultureInfo.CurrentCulture, $" · from column {modal.Column + 1}") : string.Empty) +
+                (modal.Monospace ? " · monospace font" : " · proportional font");
         var body = new StackPanel { Spacing = Theme.SpaceS };
         var reserved = 0.0;
         if (editor is null && document is not null && Core.Preview.TextPreview.TruncationNotice(document) is { } notice)
@@ -230,7 +230,7 @@ public static partial class ModalView
         var lineHeight = Math.Ceiling(fontSize * 1.4);
         var pageLines = Math.Max(1, (int)((boxHeight - 2 * Theme.SpaceS) / lineHeight));
         app.ReportTextPreviewPage(pageLines);
-        var header = Header(modal.Entry.Name, modal.Icon, Details(pageLines) ?? (modal.IsLoading ? "Lendo arquivo…" : null));
+        var header = Header(modal.Entry.Name, modal.Icon, Details(pageLines) ?? (modal.IsLoading ? "Reading file…" : null));
 
         var area = new Grid
         {
@@ -286,15 +286,15 @@ public static partial class ModalView
             numbers.Text = numberBuilder.ToString();
             text.Text = textBuilder.ToString();
             AutomationProperties.SetName(text, editor is not null
-                ? string.Create(CultureInfo.CurrentCulture, $"Editando a linha {editor.Cursor + 1} de {count}: ") + editor.Lines[editor.Cursor].Text
-                : string.Create(CultureInfo.CurrentCulture, $"Linhas {modal.Top + 1} a {end} de {count}: ") + text.Text);
+                ? string.Create(CultureInfo.CurrentCulture, $"Editing line {editor.Cursor + 1} of {count}: ") + editor.Lines[editor.Cursor].Text
+                : string.Create(CultureInfo.CurrentCulture, $"Lines {modal.Top + 1} to {end} of {count}: ") + text.Text);
             Grid.SetColumn(text, 1);
             area.Children.Add(numbers);
             area.Children.Add(text);
         }
         else
         {
-            var message = modal.IsLoading ? "Lendo arquivo…" : modal.Error is { } error ? "⚠ " + error : "Arquivo vazio.";
+            var message = modal.IsLoading ? "Reading file…" : modal.Error is { } error ? "⚠ " + error : "Empty file.";
             var text = new TextBlock
             {
                 Text = message,

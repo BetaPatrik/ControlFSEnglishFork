@@ -42,7 +42,7 @@ public sealed class VirtualKeyboard
     private VirtualKey? _confirmedKey;
     private int? _anchor;
 
-    public VirtualKeyboard(TextFieldKind kind, string title, string initialText = "", KeyboardLanguage language = KeyboardLanguage.PortugueseBrazil,
+    public VirtualKeyboard(TextFieldKind kind, string title, string initialText = "", KeyboardLanguage language = KeyboardLanguage.English,
         Func<string, string?>? validator = null, int? maxLength = null, int? initialCaret = null, (int Start, int Length)? initialSelection = null)
     {
         Kind = kind;

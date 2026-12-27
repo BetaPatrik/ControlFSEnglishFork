@@ -585,15 +585,15 @@ public sealed class MainWindow : Window
         var pane = _app.ActivePane;
         var badge = _app.Screen switch
         {
-            Screen.FolderPicker => _app.PickerTitle + " · escolha a pasta",
-            Screen.Browser when pane.Location is ArchiveLocation => "COMPACTADO · SOMENTE LEITURA" + (_app.ArchiveSummary is { } summary ? " · " + summary : string.Empty),
+            Screen.FolderPicker => _app.PickerTitle + " · choose folder",
+            Screen.Browser when pane.Location is ArchiveLocation => "ARCHIVE · READ-ONLY" + (_app.ArchiveSummary is { } summary ? " · " + summary : string.Empty),
             Screen.Browser when _app.GitSummary is { } git => git,
             _ => string.Empty,
         };
         // Estado da pasta mostrada (antes no rodapé): resumo da busca e itens sem permissão ficam na linha de contexto.
         var context = _app.Screen == Screen.Home ? null
             : pane.ActiveSearch is { } search ? search.Summary
-            : pane.InaccessibleCount > 0 ? $"{Plural.Of(pane.InaccessibleCount, "item", "itens")} sem permissão de leitura {Plural.Word(pane.InaccessibleCount, "foi omitido", "foram omitidos")}."
+            : pane.InaccessibleCount > 0 ? $"{Plural.Of(pane.InaccessibleCount, "item", "items")} without read permission {Plural.Word(pane.InaccessibleCount, "was omitted", "were omitted")}."
             : null;
         if (!string.IsNullOrEmpty(context)) badge = badge.Length > 0 ? badge + " · " + context : context;
         // Seletor de pasta: a linha vira o título da tela ("Copiar para…"), grande como um título, não uma legenda.
@@ -612,21 +612,21 @@ public sealed class MainWindow : Window
         RenderTabs(_app.Screen == Screen.Browser && _app.Tabs.Count > 1, _app.Screen == Screen.Browser && pane.Region == PaneRegion.Tabs);
         var device = _input.ActiveDevice;
         _device.Text = !_input.BackendReady
-            ? $"Controles indisponíveis ({_input.BackendError}) · use teclado/mouse"
+            ? $"Controllers unavailable ({_input.BackendError}) · use keyboard/mouse"
             : device is not null
                 ? device.Name + (_input.Devices.Count > 1 ? $" (+{_input.Devices.Count - 1})" : string.Empty)
-                : _input.Devices.Count > 0 ? $"{Plural.Of(_input.Devices.Count, "controle", "controles")} — pressione um botão para ativar" : "Nenhum controle — teclado disponível";
+                : _input.Devices.Count > 0 ? $"{Plural.Of(_input.Devices.Count, "controller", "controllers")} — press a button to activate" : "No controller — keyboard available";
         if (_app.PhoneStatusText is { } phone) _device.Text += " · " + phone;
         var op = _app.Operations.Current;
         _operation.Text = op is null
             ? _app.UpdateState switch
             {
-                UpdateState.Ready => $"⬆ Atualização {_app.ReadyUpdate!.Manifest.Version} pronta (Menu → Atualizações)",
-                UpdateState.Downloading => "⬆ Baixando atualização…",
-                UpdateState.AvailableManual => $"⬆ Nova versão {_app.AvailableUpdate!.Version} disponível",
-                _ => _app.Clipboard is { } clip ? $"Área de transferência: {Plural.Of(clip.Paths.Count, "item", "itens")} {(clip.IsCut ? Plural.Word(clip.Paths.Count, "recortado", "recortados") : Plural.Word(clip.Paths.Count, "copiado", "copiados"))} — Ações → Colar" : string.Empty,
+                UpdateState.Ready => $"⬆ Update {_app.ReadyUpdate!.Manifest.Version} ready (Menu → Updates)",
+                UpdateState.Downloading => "⬆ Downloading update…",
+                UpdateState.AvailableManual => $"⬆ New version {_app.AvailableUpdate!.Version} available",
+                _ => _app.Clipboard is { } clip ? $"Clipboard: {Plural.Of(clip.Paths.Count, "item", "items")} {(clip.IsCut ? Plural.Word(clip.Paths.Count, "cut", "cut") : Plural.Word(clip.Paths.Count, "copied", "copied"))} — Actions → Paste" : string.Empty,
             }
-            : $"{op.Title} — {(op.Fraction is { } f ? $"{Math.Floor(f * 100)}%" : op.Progress is { } p ? $"{p.ItemsProcessed}/{p.ItemsTotal?.ToString() ?? "?"}" : "…")} ({(op.State switch { OperationState.WaitingForUser => "aguardando você", OperationState.Paused => "pausada", _ => "em andamento" })})";
+            : $"{op.Title} — {(op.Fraction is { } f ? $"{Math.Floor(f * 100)}%" : op.Progress is { } p ? $"{p.ItemsProcessed}/{p.ItemsTotal?.ToString() ?? "?"}" : "…")} ({(op.State switch { OperationState.WaitingForUser => "waiting for you", OperationState.Paused => "paused", _ => "in progress" })})";
         RenderProgress();
 
         // Lista (a identidade dos itens decide se o ItemsSource muda)
@@ -727,7 +727,7 @@ public sealed class MainWindow : Window
             }
         }
         // Lista vazia: onde você está e o próximo passo (Lixeira vazia, Compactado vazio, Pasta vazia — Y Ações…).
-        _empty.Text = _app.Screen == Screen.Home ? (items.Count > 0 ? string.Empty : "Nenhum local") : _app.EmptyMessage(pane);
+        _empty.Text = _app.Screen == Screen.Home ? (items.Count > 0 ? string.Empty : "No locations") : _app.EmptyMessage(pane);
     }
 
     /// <summary>
@@ -843,7 +843,7 @@ public sealed class MainWindow : Window
             ApplyDetailsSpace();
         }
         if (!dual || _app.OtherPane is not { } other) return;
-        _paneCaption.Text = $"{_app.PaneName(_app.Browser).ToUpperInvariant()} · ATIVO";
+        _paneCaption.Text = $"{_app.PaneName(_app.Browser).ToUpperInvariant()} · ACTIVE";
         _paneView.Render(other, _list.ItemTemplate, RowContext, _specialFolders);
     }
 
@@ -949,7 +949,7 @@ public sealed class MainWindow : Window
         _progress.Visibility = Visibility.Visible;
         _progress.ColumnDefinitions[0].Width = new GridLength(progress, GridUnitType.Star);
         _progress.ColumnDefinitions[1].Width = new GridLength(1 - progress, GridUnitType.Star);
-        AutomationProperties.SetName(_progress, $"Operações: {Math.Floor(progress * 100)}%");
+        AutomationProperties.SetName(_progress, $"Operations: {Math.Floor(progress * 100)}%");
     }
 
     /// <summary>
@@ -1007,7 +1007,7 @@ public sealed class MainWindow : Window
             }
             var index = i;
             chip.Tapped += (_, _) => _app.PointerActivateTab(index);
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(chip, $"Aba {i + 1} de {tabs.Count}: {title}" + (active ? ", ativa" : string.Empty));
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(chip, $"Tab {i + 1} of {tabs.Count}: {title}" + (active ? ", active" : string.Empty));
             _tabStrip.Children.Add(chip);
         }
     }
@@ -1147,15 +1147,15 @@ public sealed class MainWindow : Window
     internal string DescribeFit()
     {
         var viewport = Theme.Viewport;
-        var fit = $"cabeçalho {_header.ActualHeight:0} + barra {_topBar.Root.ActualHeight:0}, {(_home.Root.Visibility == Visibility.Visible ? $"início em cartões ({string.Join(", ", _app.HomeSections.Select(s => $"{s.Title} {_app.HomeColumns(s.Kind)} col."))})" : _view == ViewMode.Grid ? $"grade {_app.GridColumns}x{_app.GridRowsPerPage}" : "lista")} {(_home.Root.Visibility == Visibility.Visible ? _home.Root.ActualHeight : ActiveList.ActualHeight):0}, rodapé {_footerBar.ActualHeight:0} de {viewport.Height:0} px efetivos";
+        var fit = $"header {_header.ActualHeight:0} + bar {_topBar.Root.ActualHeight:0}, {(_home.Root.Visibility == Visibility.Visible ? $"home cards ({string.Join(", ", _app.HomeSections.Select(s => $"{s.Title} {_app.HomeColumns(s.Kind)} col."))})" : _view == ViewMode.Grid ? $"grid {_app.GridColumns}x{_app.GridRowsPerPage}" : "list")} {(_home.Root.Visibility == Visibility.Visible ? _home.Root.ActualHeight : ActiveList.ActualHeight):0}, footer {_footerBar.ActualHeight:0} of {viewport.Height:0} effective px";
         if (_overlay.Children.Count > 0 && _overlay.Children[0] is Panel scrim && scrim.Children.OfType<FrameworkElement>().FirstOrDefault(c => Equals(c.Tag, ModalView.CardTag)) is { } card)
         {
             var needed = card.ActualHeight + card.Margin.Top + card.Margin.Bottom;
-            fit += $"; modal {card.ActualWidth:0}x{card.ActualHeight:0}" + (needed > viewport.Height + 0.5 ? " NÃO CABE" : " cabe");
+            fit += $"; modal {card.ActualWidth:0}x{card.ActualHeight:0}" + (needed > viewport.Height + 0.5 ? " DOES NOT FIT" : " fits");
         }
-        if (_toast.IsShown) fit += $"; aviso {_toast.Root.ActualWidth:0}x{_toast.Root.ActualHeight:0}";
+        if (_toast.IsShown) fit += $"; toast {_toast.Root.ActualWidth:0}x{_toast.Root.ActualHeight:0}";
         var layoutTooTall = _header.ActualHeight + _topBar.Root.ActualHeight + _badge.ActualHeight + _footerBar.ActualHeight > viewport.Height - 2 * Theme.Scaled(48);
-        return fit + (layoutTooTall ? " · LISTA ESPREMIDA" : string.Empty);
+        return fit + (layoutTooTall ? " · LIST SQUEEZED" : string.Empty);
     }
 
     /// <summary>Aplica os tokens da faixa atual ao cabeçalho, à lista e ao rodapé e refaz a tela.</summary>

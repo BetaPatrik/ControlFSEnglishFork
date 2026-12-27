@@ -111,7 +111,7 @@ public sealed class FileListState
         return true;
     }
 
-    /// <summary>Itens que "Marcar todos" marcaria: nunca unidades, pastas especiais ou entradas bloqueadas.</summary>
+    /// <summary>Itens que "Select todos" marcaria: nunca unidades, pastas especiais ou entradas bloqueadas.</summary>
     public int SelectableCount => _items.Count(IsSelectable);
 
     /// <summary>Pode ser marcado (a caixa de marcação da lista só aparece nesses itens).</summary>
@@ -132,3 +132,4 @@ public sealed class FileListState
         return index >= 0 ? index : null;
     }
 }
+

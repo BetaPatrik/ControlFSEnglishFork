@@ -52,7 +52,7 @@ internal sealed class HomeView
         _icons = icons;
         _scroll.Content = _sections;
         _scroll.SizeChanged += (_, _) => SizeChanged?.Invoke();
-        AutomationProperties.SetName(_scroll, "Início");
+        AutomationProperties.SetName(_scroll, "Home");
     }
 
     public FrameworkElement Root => _scroll;
@@ -118,7 +118,7 @@ internal sealed class HomeView
         if (!ReferenceEquals(items, _thisPcSource))
         {
             _thisPcSource = items;
-            _thisPcSections = items.Count == 0 ? [] : [new HomeSection(HomeSectionKind.Drives, "Unidades e dispositivos", [.. Enumerable.Range(0, items.Count)])];
+            _thisPcSections = items.Count == 0 ? [] : [new HomeSection(HomeSectionKind.Drives, "Drives and devices", [.. Enumerable.Range(0, items.Count)])];
         }
         var focus = _app.FocusRegion == PaneRegion.List && _app.TopModal is null ? pane.List.FocusIndex : -1;
         Render(items, _thisPcSections, focus, columns => _app.SetGridLayout(columns.GetValueOrDefault(HomeSectionKind.Drives, 1), 1));

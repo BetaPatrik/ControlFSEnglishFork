@@ -62,21 +62,21 @@ public sealed partial class FileOperationService(ITemporaryJournal? journal = nu
             }
             else
             {
-                destination = Path.GetFullPath(request.DestinationFolder ?? throw new ArgumentException("Destino obrigatório."));
+                destination = Path.GetFullPath(request.DestinationFolder ?? throw new ArgumentException("Destination is required."));
                 if (!Directory.Exists(destination))
-                    return Fail(OperationErrorKind.DestinationUnavailable, "A pasta de destino não existe ou não está acessível.");
+                    return Fail(OperationErrorKind.DestinationUnavailable, "The destination folder does not exist or is not accessible.");
                 var move = request.Kind == FileOperationKind.Move;
                 // Planejamento: nada começa se houver pedido incoerente.
                 foreach (var raw in request.Sources)
                 {
                     var source = Path.GetFullPath(raw);
                     if (!File.Exists(source) && !Directory.Exists(source))
-                        return Fail(OperationErrorKind.DestinationUnavailable, $"\"{Path.GetFileName(source)}\" não existe mais.");
+                        return Fail(OperationErrorKind.DestinationUnavailable, $"\"{Path.GetFileName(source)}\" no longer exists.");
                     if (Directory.Exists(source) && IsSameOrInside(destination, source))
-                        return Fail(OperationErrorKind.PathRejected, $"Não é possível {(move ? "mover" : "copiar")} a pasta \"{Path.GetFileName(source)}\" para dentro dela mesma.");
+                        return Fail(OperationErrorKind.PathRejected, $"Cannot {(move ? "move" : "copy")} the folder \"{Path.GetFileName(source)}\" into itself.");
                 }
                 // Medir uma árvore grande leva tempo: até lá o total é desconhecido (atividade, sem porcentagem).
-                progress?.Report(new OperationProgress("Analisando os itens…", 0, null, 0, null) { Indeterminate = true });
+                progress?.Report(new OperationProgress("Analyzing items…", 0, null, 0, null) { Indeterminate = true });
                 (run.Total, run.BytesTotal) = Measure(request.Sources);
                 var sources = request.Sources.Select(raw => Path.GetFullPath(Path.TrimEndingDirectorySeparator(raw))).ToList();
                 for (var i = 0; i < sources.Count; i++)
@@ -96,7 +96,7 @@ public sealed partial class FileOperationService(ITemporaryJournal? journal = nu
                         ct.ThrowIfCancellationRequested();
                         if (move && string.Equals(Path.GetDirectoryName(source), Path.TrimEndingDirectorySeparator(destination), PathComparison))
                         {
-                            run.Results.Add(new ItemResult(name, ItemOutcome.Skipped, Message: "Já está nesta pasta."));
+                            run.Results.Add(new ItemResult(name, ItemOutcome.Skipped, Message: "Already in this folder."));
                             continue;
                         }
                         if (IsLink(source))
@@ -106,7 +106,7 @@ public sealed partial class FileOperationService(ITemporaryJournal? journal = nu
                                 await TransferFileAsync(source, destination, name, move, run).ConfigureAwait(false);
                                 RecordPlacedFile(run, mark, source);
                             }
-                            else run.Results.Add(new ItemResult(name, ItemOutcome.Skipped, OperationErrorKind.LinkOrSpecialBlocked, "Link ou junction: não é seguido."));
+                            else run.Results.Add(new ItemResult(name, ItemOutcome.Skipped, OperationErrorKind.LinkOrSpecialBlocked, "Link or junction: not followed."));
                             continue;
                         }
                         enteredFolder = Directory.Exists(source);
@@ -148,7 +148,7 @@ public sealed partial class FileOperationService(ITemporaryJournal? journal = nu
         run.Report(null, 0, fileDone: false);
         if (run.Cancelled)
             return new OperationResult(OperationState.Cancelled, run.Results, OperationErrorKind.Cancelled,
-                "Operação cancelada. Itens já concluídos foram mantidos; temporários foram removidos.", destination);
+                "Operation canceled. Already completed items were kept; temporary files were removed.", destination);
         var warnings = run.Results.Any(r => r.Outcome is ItemOutcome.Failed or ItemOutcome.Blocked);
         return new OperationResult(warnings ? OperationState.CompletedWithWarnings : OperationState.Completed, run.Results, Destination: destination)
             { Placed = run.Placed };
@@ -207,7 +207,7 @@ public sealed partial class FileOperationService(ITemporaryJournal? journal = nu
                         {
                             Outcome = ItemOutcome.Failed,
                             Error = ex is UnauthorizedAccessException ? OperationErrorKind.AccessDenied : OperationErrorKind.Unknown,
-                            Message = "Copiado para o destino, mas o original não pôde ser removido (continua na origem).",
+                            Message = "Copied to destination, but the original could not be removed (it remains at the source).",
                         };
                     }
                 }
@@ -266,14 +266,14 @@ public sealed partial class FileOperationService(ITemporaryJournal? journal = nu
         switch (decision.Choice)
         {
             case ConflictChoice.Skip:
-                return new ItemResult(name, ItemOutcome.Skipped, Message: "Existente preservado.", FinalPath: final);
+                return new ItemResult(name, ItemOutcome.Skipped, Message: "Existing item preserved.", FinalPath: final);
             case ConflictChoice.KeepBoth:
-                return KeepBoth(temp, destDir, name, "Salvo como", run);
+                return KeepBoth(temp, destDir, name, "Saved as", run);
             case ConflictChoice.Replace:
                 return Replace(temp, destDir, final, name, run);
             default:
                 run.Cancelled = true;
-                return new ItemResult(name, ItemOutcome.Skipped, OperationErrorKind.Cancelled, "Cancelado no conflito; existente preservado.", final);
+                return new ItemResult(name, ItemOutcome.Skipped, OperationErrorKind.Cancelled, "Canceled on conflict; existing item preserved.", final);
         }
     }
 
@@ -282,14 +282,14 @@ public sealed partial class FileOperationService(ITemporaryJournal? journal = nu
         switch (decision.Choice)
         {
             case ConflictChoice.Skip:
-                return new ItemResult(name, ItemOutcome.Skipped, Message: "Existente preservado; o original não foi movido.", FinalPath: final);
+                return new ItemResult(name, ItemOutcome.Skipped, Message: "Existing item preserved; original was not moved.", FinalPath: final);
             case ConflictChoice.KeepBoth:
-                return KeepBoth(source, destDir, name, "Movido como", run);
+                return KeepBoth(source, destDir, name, "Moved as", run);
             case ConflictChoice.Replace:
                 return Replace(source, destDir, final, name, run);
             default:
                 run.Cancelled = true;
-                return new ItemResult(name, ItemOutcome.Skipped, OperationErrorKind.Cancelled, "Cancelado no conflito; nada foi alterado.", final);
+                return new ItemResult(name, ItemOutcome.Skipped, OperationErrorKind.Cancelled, "Canceled on conflict; nothing was changed.", final);
         }
     }
 
@@ -303,7 +303,7 @@ public sealed partial class FileOperationService(ITemporaryJournal? journal = nu
             if (dir.MoveHere(from, alternative, replace: false))
                 return new ItemResult(name, ItemOutcome.Renamed, Message: $"{verb} \"{alternative}\".", FinalPath: Path.Join(dir.FullPath, alternative));
         }
-        return new ItemResult(name, ItemOutcome.Failed, OperationErrorKind.AlreadyExists, "Não foi possível obter um nome livre.");
+        return new ItemResult(name, ItemOutcome.Failed, OperationErrorKind.AlreadyExists, "Could not obtain an available name.");
     }
 
     /// <summary>"Substituir" (já confirmado): só arquivos comuns são substituídos, dentro da pasta de destino presa.</summary>
@@ -311,9 +311,9 @@ public sealed partial class FileOperationService(ITemporaryJournal? journal = nu
     {
         using var dir = Pin(run, destDir);
         if (Directory.Exists(final))
-            return new ItemResult(name, ItemOutcome.Failed, OperationErrorKind.AlreadyExists, "Existe uma pasta com esse nome; pastas não são substituídas por arquivos.");
+            return new ItemResult(name, ItemOutcome.Failed, OperationErrorKind.AlreadyExists, "A folder with this name exists; folders are not replaced by files.");
         if (IsLink(final))
-            return new ItemResult(name, ItemOutcome.Blocked, OperationErrorKind.DestinationTraversesLink, "O item existente é um link; não será substituído.");
+            return new ItemResult(name, ItemOutcome.Blocked, OperationErrorKind.DestinationTraversesLink, "The existing item is a link; it will not be replaced.");
         ClearReadOnly(final);
         dir.MoveHere(from, name, replace: true);
         return new ItemResult(name, ItemOutcome.Replaced, FinalPath: final);
@@ -322,7 +322,7 @@ public sealed partial class FileOperationService(ITemporaryJournal? journal = nu
     /// <summary>Prende a cadeia raiz do destino → <paramref name="folder"/> (ver <see cref="PinnedDirectory"/>).</summary>
     private static PinnedDirectory Pin(Run run, string folder, bool create = false)
     {
-        var root = run.Root ?? throw new InvalidOperationException("Operação sem pasta de destino.");
+        var root = run.Root ?? throw new InvalidOperationException("Operation has no destination folder.");
         var pinned = PinnedDirectory.Open(root, PinnedDirectory.Relative(root, folder), create, run.RootIdentity);
         run.RootIdentity ??= pinned.RootIdentity;
         return pinned;
@@ -363,26 +363,26 @@ public sealed partial class FileOperationService(ITemporaryJournal? journal = nu
                 switch (decision.Choice)
                 {
                     case ConflictChoice.Skip:
-                        run.Results.Add(new ItemResult(label, ItemOutcome.Skipped, Message: "Pasta existente preservada."));
+                        run.Results.Add(new ItemResult(label, ItemOutcome.Skipped, Message: "Existing folder preserved."));
                         return null;
                     case ConflictChoice.KeepBoth:
                         target = Path.Join(destDir, UniqueNames.Next(name, n => Exists(Path.Join(destDir, n)), isDirectory: true));
                         using (Pin(run, target, create: true)) { }
                         break;
                     case ConflictChoice.Replace when !Directory.Exists(target):
-                        run.Results.Add(new ItemResult(label, ItemOutcome.Failed, OperationErrorKind.AlreadyExists, "Existe um arquivo com esse nome; ele não é substituído por uma pasta."));
+                        run.Results.Add(new ItemResult(label, ItemOutcome.Failed, OperationErrorKind.AlreadyExists, "A file with this name exists; it cannot be replaced by a folder."));
                         return null;
                     case ConflictChoice.Replace:
                         if (IsLink(target))
                         {
-                            run.Results.Add(new ItemResult(label, ItemOutcome.Blocked, OperationErrorKind.DestinationTraversesLink, "A pasta de destino é um link; não será usada."));
+                            run.Results.Add(new ItemResult(label, ItemOutcome.Blocked, OperationErrorKind.DestinationTraversesLink, "The destination folder is a link; it will not be used."));
                             return null;
                         }
                         merged = true;
                         break; // mesclar: conflitos de arquivos dentro dela continuam perguntando
                     default:
                         run.Cancelled = true;
-                        run.Results.Add(new ItemResult(label, ItemOutcome.Skipped, OperationErrorKind.Cancelled, "Cancelado no conflito; nada foi alterado."));
+                        run.Results.Add(new ItemResult(label, ItemOutcome.Skipped, OperationErrorKind.Cancelled, "Canceled on conflict; nothing was changed."));
                         return null;
                 }
             }
@@ -410,7 +410,7 @@ public sealed partial class FileOperationService(ITemporaryJournal? journal = nu
                     run.Ct.ThrowIfCancellationRequested();
                     if (IsLink(child.FullName))
                     {
-                        run.Results.Add(new ItemResult(childLabel, ItemOutcome.Skipped, OperationErrorKind.LinkOrSpecialBlocked, "Link ou junction: não é seguido.")
+                        run.Results.Add(new ItemResult(childLabel, ItemOutcome.Skipped, OperationErrorKind.LinkOrSpecialBlocked, "Link or junction: not followed.")
                             { SourcePath = child.FullName, TargetFolder = target });
                         continue;
                     }
@@ -431,7 +431,7 @@ public sealed partial class FileOperationService(ITemporaryJournal? journal = nu
             {
                 // Só remove a pasta de origem se tudo dentro dela saiu com sucesso.
                 if (!Directory.EnumerateFileSystemEntries(source).Any()) Directory.Delete(source);
-                else run.Results.Add(new ItemResult(label, ItemOutcome.Failed, OperationErrorKind.Unknown, "A pasta de origem ficou com itens que não foram movidos."));
+                else run.Results.Add(new ItemResult(label, ItemOutcome.Failed, OperationErrorKind.Unknown, "The source folder still contains items that were not moved."));
             }
             return merged ? null : target;
         }
@@ -470,7 +470,7 @@ public sealed partial class FileOperationService(ITemporaryJournal? journal = nu
         {
             var name = Path.GetFileName(path);
             var label = (relative is null ? name : relative + "/" + name) + (Directory.Exists(path) && !IsLink(path) ? "/" : string.Empty);
-            run.Results.Add(new ItemResult(label, ItemOutcome.NotProcessed, Message: "Não processado.") { SourcePath = path, TargetFolder = targetFolder });
+            run.Results.Add(new ItemResult(label, ItemOutcome.NotProcessed, Message: "Not processed.") { SourcePath = path, TargetFolder = targetFolder });
         }
     }
 
@@ -517,22 +517,22 @@ public sealed partial class FileOperationService(ITemporaryJournal? journal = nu
     private ItemResult DeleteItem(string path, bool permanent)
     {
         var name = Path.GetFileName(path);
-        if (!Exists(path)) return new ItemResult(name, ItemOutcome.Skipped, Message: "O item já não existe.");
+        if (!Exists(path)) return new ItemResult(name, ItemOutcome.Skipped, Message: "The item no longer exists.");
         try
         {
             if (permanent)
             {
                 DeletePermanently(path);
-                return new ItemResult(name, ItemOutcome.Succeeded, Message: "Excluído permanentemente.");
+                return new ItemResult(name, ItemOutcome.Succeeded, Message: "Permanently deleted.");
             }
-            if (!OperatingSystem.IsWindows()) return new ItemResult(name, ItemOutcome.Failed, OperationErrorKind.Unknown, "A Lixeira só existe no Windows.");
+            if (!OperatingSystem.IsWindows()) return new ItemResult(name, ItemOutcome.Failed, OperationErrorKind.Unknown, "The Recycle Bin is only available on Windows.");
             if (!CanRecycle(path))
-                return new ItemResult(name, ItemOutcome.Failed, OperationErrorKind.Unknown, "Este local não tem Lixeira; nada foi excluído.");
+                return new ItemResult(name, ItemOutcome.Failed, OperationErrorKind.Unknown, "This location does not have a Recycle Bin; nothing was deleted.");
             var aborted = Recycle(path);
-            if (aborted) return new ItemResult(name, ItemOutcome.Skipped, Message: "Cancelado no aviso do Windows; nada foi excluído.");
+            if (aborted) return new ItemResult(name, ItemOutcome.Skipped, Message: "Canceled at Windows prompt; nothing was deleted.");
             return Exists(path)
-                ? new ItemResult(name, ItemOutcome.Failed, OperationErrorKind.Unknown, "O Windows não moveu o item para a Lixeira.")
-                : new ItemResult(name, ItemOutcome.Succeeded, Message: "Movido para a Lixeira.");
+                ? new ItemResult(name, ItemOutcome.Failed, OperationErrorKind.Unknown, "Windows did not move the item to the Recycle Bin.")
+                : new ItemResult(name, ItemOutcome.Succeeded, Message: "Moved to the Recycle Bin.");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -585,7 +585,7 @@ public sealed partial class FileOperationService(ITemporaryJournal? journal = nu
             var op = new ShFileOpStruct { Func = FoDelete, From = from, Flags = Flags };
             var rc = SHFileOperationW(ref op);
             if (op.AnyOperationsAborted != 0) return true;
-            if (rc != 0) throw new IOException($"O Windows recusou a exclusão (código {rc}).");
+            if (rc != 0) throw new IOException($"Windows rejected the deletion (error code {rc}).");
             return false;
         }
         finally
@@ -601,12 +601,12 @@ public sealed partial class FileOperationService(ITemporaryJournal? journal = nu
         var validation = WindowsNameRules.ValidateComponent(newName);
         if (!validation.IsValid) throw new FileOperationException(OperationErrorKind.InvalidName, validation.Message);
         var full = Path.GetFullPath(Path.TrimEndingDirectorySeparator(path));
-        var parent = Path.GetDirectoryName(full) ?? throw new FileOperationException(OperationErrorKind.PathRejected, "Não é possível renomear a raiz de uma unidade.");
-        if (!Exists(full)) throw new FileOperationException(OperationErrorKind.DestinationUnavailable, "O item não existe mais.");
+        var parent = Path.GetDirectoryName(full) ?? throw new FileOperationException(OperationErrorKind.PathRejected, "Cannot rename the root of a drive.");
+        if (!Exists(full)) throw new FileOperationException(OperationErrorKind.DestinationUnavailable, "The item no longer exists.");
         var target = Path.Join(parent, newName);
         if (string.Equals(target, full, StringComparison.Ordinal)) return ToEntry(target);
         var caseOnly = string.Equals(target, full, StringComparison.OrdinalIgnoreCase);
-        if (!caseOnly && Exists(target)) throw new FileOperationException(OperationErrorKind.AlreadyExists, $"Já existe um item chamado \"{newName}\" nesta pasta.");
+        if (!caseOnly && Exists(target)) throw new FileOperationException(OperationErrorKind.AlreadyExists, $"An item named \"{newName}\" already exists in this folder.");
         try
         {
             var isDir = Directory.Exists(full);
@@ -625,11 +625,11 @@ public sealed partial class FileOperationService(ITemporaryJournal? journal = nu
         }
         catch (UnauthorizedAccessException ex)
         {
-            throw new FileOperationException(OperationErrorKind.AccessDenied, "Permissão negada para renomear este item.", ex);
+            throw new FileOperationException(OperationErrorKind.AccessDenied, "Permission denied to rename this item.", ex);
         }
         catch (IOException ex) when (Exists(target) && !caseOnly)
         {
-            throw new FileOperationException(OperationErrorKind.AlreadyExists, $"Já existe um item chamado \"{newName}\" nesta pasta.", ex);
+            throw new FileOperationException(OperationErrorKind.AlreadyExists, $"An item named \"{newName}\" already exists in this folder.", ex);
         }
         catch (IOException ex)
         {
@@ -731,17 +731,17 @@ public sealed partial class FileOperationService(ITemporaryJournal? journal = nu
     internal static (OperationErrorKind Kind, string Message) Map(Exception ex) => ex switch
     {
         FileOperationException f => (f.Kind, f.Message),
-        UnauthorizedAccessException => (OperationErrorKind.AccessDenied, "Permissão negada."),
-        DirectoryNotFoundException or DriveNotFoundException => (OperationErrorKind.DestinationUnavailable, "Destino indisponível (pasta ou unidade removida?)."),
-        IOException io when io.HResult is ErrorDiskFull or ErrorHandleDiskFull or 28 => (OperationErrorKind.InsufficientSpace, "Espaço insuficiente no destino."),
-        IOException io when io.HResult is ErrorSharingViolation or ErrorLockViolation => (OperationErrorKind.Unknown, "O arquivo está em uso por outro programa."),
-        PathTooLongException => (OperationErrorKind.InvalidName, "Caminho longo demais para o destino."),
+        UnauthorizedAccessException => (OperationErrorKind.AccessDenied, "Permission denied."),
+        DirectoryNotFoundException or DriveNotFoundException => (OperationErrorKind.DestinationUnavailable, "Destination unavailable (folder or drive removed?)."),
+        IOException io when io.HResult is ErrorDiskFull or ErrorHandleDiskFull or 28 => (OperationErrorKind.InsufficientSpace, "Insufficient space at destination."),
+        IOException io when io.HResult is ErrorSharingViolation or ErrorLockViolation => (OperationErrorKind.Unknown, "The file is in use by another program."),
+        PathTooLongException => (OperationErrorKind.InvalidName, "Path is too long for the destination."),
         _ => Friendly(ex),
     };
 
     private static (OperationErrorKind Kind, string Message) Friendly(Exception ex)
     {
-        var error = UserErrors.Describe(ex, "Operação de arquivo");
+        var error = UserErrors.Describe(ex, "File operation");
         return (UserErrors.OperationKind(error.Kind), error.Text);
     }
 

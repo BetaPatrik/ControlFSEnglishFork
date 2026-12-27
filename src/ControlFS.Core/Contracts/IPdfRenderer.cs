@@ -25,7 +25,7 @@ public interface IPdfDocument : IDisposable
 
 /// <summary>PDF protegido: <see cref="WrongPassword"/> diz se uma senha foi tentada e recusada.</summary>
 public sealed class PdfPasswordException(bool wrongPassword, Exception? inner = null)
-    : Exception(wrongPassword ? "Senha incorreta." : "Este PDF é protegido por senha.", inner)
+    : Exception(wrongPassword ? "Incorrect password." : "This PDF is password-protected.", inner)
 {
     public bool WrongPassword { get; } = wrongPassword;
 }

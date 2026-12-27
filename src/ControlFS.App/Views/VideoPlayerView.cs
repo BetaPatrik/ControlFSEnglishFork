@@ -140,11 +140,11 @@ public sealed class VideoPlayerView
         _state.Margin = new Thickness(0, 0, Theme.SpaceL, 0);
         _state.Text = status.State switch
         {
-            MediaPlaybackState.Opening => "Abrindo…",
-            MediaPlaybackState.Buffering => "Carregando…",
+            MediaPlaybackState.Opening => "Opening…",
+            MediaPlaybackState.Buffering => "Buffering…",
             MediaPlaybackState.Playing => "▶",
-            MediaPlaybackState.Paused => "⏸ Pausado",
-            MediaPlaybackState.Ended => "Fim",
+            MediaPlaybackState.Paused => "⏸ Paused",
+            MediaPlaybackState.Ended => "Ended",
             _ => string.Empty,
         };
         _times.FontSize = Theme.FontItem;
@@ -152,7 +152,7 @@ public sealed class VideoPlayerView
             ? $"{MediaPreviewPolicy.FormatTime(status.Position)} / {MediaPreviewPolicy.FormatTime(status.Duration)}   (−{MediaPreviewPolicy.FormatTime(TimeSpan.FromSeconds(Math.Ceiling((status.Duration - status.Position).TotalSeconds)))})"
             : MediaPreviewPolicy.FormatTime(status.Position);
         _volume.FontSize = Theme.FontBody;
-        _volume.Text = status.IsMuted ? "Sem som" : string.Create(CultureInfo.CurrentCulture, $"Volume {status.Volume * 100:0}%");
+        _volume.Text = status.IsMuted ? "Muted" : string.Create(CultureInfo.CurrentCulture, $"Volume {status.Volume * 100:0}%");
 
         // Barra: parte tocada em ciano; o destino da busca em preparo é um traço branco.
         var width = Math.Max(100, Theme.Viewport.Width - (2 * pad));
@@ -184,7 +184,7 @@ public sealed class VideoPlayerView
         // Centro: erro, abertura ou o destino da busca em letras grandes.
         var center = modal.DisplayError is { } error ? "⚠ " + error
             : modal.SeekTarget is { } seek ? "→ " + MediaPreviewPolicy.FormatTime(seek)
-            : status.State == MediaPlaybackState.Opening ? "Abrindo vídeo…"
+            : status.State == MediaPlaybackState.Opening ? "Opening video…"
             : null;
         _centerCard.Visibility = center is null ? Visibility.Collapsed : Visibility.Visible;
         _centerCard.Padding = new Thickness(Theme.SpaceXl, Theme.SpaceL, Theme.SpaceXl, Theme.SpaceL);
@@ -192,7 +192,7 @@ public sealed class VideoPlayerView
         _center.FontSize = modal.SeekTarget is not null && modal.DisplayError is null ? Theme.Font(56) : Theme.FontTitle;
         _center.Foreground = modal.DisplayError is not null ? Theme.Danger : Theme.Text;
         _center.Text = center ?? string.Empty;
-        AutomationProperties.SetName(_element, $"Vídeo {modal.Entry.Name}, {_state.Text} {_times.Text}");
+        AutomationProperties.SetName(_element, $"Video {modal.Entry.Name}, {_state.Text} {_times.Text}");
     }
 
     /// <summary>Legendas e faixa de áudio: só o que existe (nada de controles que não fazem nada).</summary>
@@ -201,11 +201,11 @@ public sealed class VideoPlayerView
         var parts = new List<string>();
         var subtitles = status.Subtitles ?? [];
         if (subtitles.Count > 0)
-            parts.Add(status.Subtitle >= 0 && subtitles.FirstOrDefault(s => s.Index == status.Subtitle) is { } on ? "Legendas: " + on.Label : "Legendas desligadas");
+            parts.Add(status.Subtitle >= 0 && subtitles.FirstOrDefault(s => s.Index == status.Subtitle) is { } on ? "Subtitles: " + on.Label : "Subtitles off");
         else if (modal.SubtitlePath is not null)
-            parts.Add("Legenda " + Path.GetFileName(modal.SubtitlePath));
+            parts.Add("Subtitle " + Path.GetFileName(modal.SubtitlePath));
         var audio = status.AudioTracks ?? [];
-        if (audio.Count > 1 && audio.FirstOrDefault(a => a.Index == status.AudioTrack) is { } track) parts.Add("Áudio: " + track.Label);
+        if (audio.Count > 1 && audio.FirstOrDefault(a => a.Index == status.AudioTrack) is { } track) parts.Add("Audio: " + track.Label);
         return string.Join(" · ", parts);
     }
 }
